@@ -1,0 +1,103 @@
+/** Single source of truth for every supported format. UI, engines and static pages all read from here. */
+
+export type FormatId = 'json' | 'yaml' | 'xml' | 'html' | 'css' | 'javascript' | 'typescript' | 'sql' | 'markdown';
+export type OutputFormat = FormatId | 'csv';
+export type IndentSize = 2 | 4;
+export type Action = 'format' | 'minify' | 'to-yaml' | 'to-csv' | 'to-json';
+
+type Variant = { id: string; name: string };
+
+export type FormatDefinition = {
+  id: FormatId;
+  name: string;
+  extension: string;
+  /** Recognized file extensions, mapped to the variant they select (null keeps the current one). */
+  files: Record<string, string | null>;
+  highlight: string;
+  /** The first variant is the default. */
+  variants?: readonly Variant[];
+  /** Actions offered next to the main Beautify button. */
+  actions: readonly Action[];
+  sample: string;
+};
+
+export const formats: readonly FormatDefinition[] = [
+  {
+    id: 'json', name: 'JSON', extension: 'json', highlight: 'json',
+    files: { json: 'json', webmanifest: 'json', jsonc: 'jsonc', jsonl: 'jsonl', ndjson: 'jsonl' },
+    variants: [{ id: 'json', name: 'JSON' }, { id: 'jsonc', name: 'JSONC' }, { id: 'jsonl', name: 'JSON Lines' }],
+    actions: ['minify', 'to-yaml', 'to-csv'],
+    sample: '{"project":"beautify","version":"1.0.0","openSource":true,"features":["format","inspect","copy"],"settings":{"theme":"dark","indent":2},"contributors":[{"name":"Alex","role":"maintainer"},{"name":"Sam","role":"developer"}]}',
+  },
+  {
+    id: 'yaml', name: 'YAML', extension: 'yaml', highlight: 'yaml', files: { yaml: null, yml: null },
+    actions: ['to-json'],
+    sample: 'project: beautify\nversion: 1.0.0\nfeatures: [format, inspect, copy]\nsettings: { theme: dark, indent: 2 }\ncontributors:\n  - { name: Alex, role: maintainer }',
+  },
+  {
+    id: 'xml', name: 'XML', extension: 'xml', highlight: 'xml',
+    files: { xml: null, svg: null, xsd: null, xsl: null, xslt: null, rss: null, atom: null, plist: null }, actions: [],
+    sample: '<project name="beautify"><version>1.0.0</version><features><feature>format</feature><feature>inspect</feature><feature>copy</feature></features></project>',
+  },
+  {
+    id: 'html', name: 'HTML', extension: 'html', highlight: 'xml', files: { html: null, htm: null }, actions: [],
+    sample: '<!doctype html><html lang="en"><head><title>Beautify</title><style>h1{color:#40d6bc}</style></head><body><main><h1>Make data make sense</h1><p>Beautiful formatting, right in your browser.</p></main></body></html>',
+  },
+  {
+    id: 'css', name: 'CSS', extension: 'css', highlight: 'css', files: { css: 'css', scss: 'scss', less: 'less' },
+    variants: [{ id: 'css', name: 'CSS' }, { id: 'scss', name: 'SCSS' }, { id: 'less', name: 'Less' }], actions: [],
+    sample: '.card{display:flex;align-items:center;gap:1rem;padding:1.5rem;background:#fff;border-radius:12px}.card:hover{transform:translateY(-2px)}',
+  },
+  {
+    id: 'javascript', name: 'JavaScript', extension: 'js', highlight: 'javascript',
+    files: { js: null, jsx: null, mjs: null, cjs: null }, actions: [],
+    sample: 'const contributors=[{name:"Alex",role:"maintainer"},{name:"Sam",role:"developer"}];function greet(name){return `Hello, ${name}!`};contributors.forEach(person=>console.log(greet(person.name)));',
+  },
+  {
+    id: 'typescript', name: 'TypeScript', extension: 'ts', highlight: 'typescript',
+    files: { ts: null, tsx: null, mts: null, cts: null }, actions: [],
+    sample: 'interface Contributor{name:string;role:"maintainer"|"developer"}const contributors:Contributor[]=[{name:"Alex",role:"maintainer"}];export function greet({name}:Contributor):string{return `Hello, ${name}!`}',
+  },
+  {
+    id: 'sql', name: 'SQL', extension: 'sql', highlight: 'sql', files: { sql: null },
+    variants: [
+      { id: 'sql', name: 'Standard SQL' }, { id: 'postgresql', name: 'PostgreSQL' }, { id: 'mysql', name: 'MySQL' },
+      { id: 'mariadb', name: 'MariaDB' }, { id: 'sqlite', name: 'SQLite' }, { id: 'transactsql', name: 'SQL Server' },
+      { id: 'plsql', name: 'Oracle PL/SQL' }, { id: 'bigquery', name: 'BigQuery' }, { id: 'snowflake', name: 'Snowflake' },
+    ],
+    actions: [],
+    sample: 'select p.name,p.version,count(f.id) as feature_count from projects p left join features f on f.project_id=p.id where p.open_source=true group by p.id,p.name,p.version order by feature_count desc;',
+  },
+  {
+    id: 'markdown', name: 'Markdown', extension: 'md', highlight: 'markdown', files: { md: null, markdown: null }, actions: [],
+    sample: '# Beautify\nA small tool for **readable code**.\n\n- Format JSON, YAML, and more\n- Inspect nested data\n- Keep your content in your browser\n\nVisit [GitHub](https://github.com).',
+  },
+];
+
+const byId = new Map(formats.map((item) => [item.id, item]));
+
+export function getFormat(id: FormatId): FormatDefinition {
+  return byId.get(id)!;
+}
+
+export function isFormatId(value: string): value is FormatId {
+  return byId.has(value as FormatId);
+}
+
+export function defaultVariant(id: FormatId): string {
+  return getFormat(id).variants?.[0].id ?? '';
+}
+
+export function formatLabel(id: OutputFormat): string {
+  return id === 'csv' ? 'CSV' : getFormat(id).name;
+}
+
+export function formatFromFilename(filename: string): { format: FormatId; variant: string | null } | null {
+  const extension = filename.toLowerCase().split('.').pop() ?? '';
+  for (const item of formats) {
+    if (Object.hasOwn(item.files, extension)) return { format: item.id, variant: item.files[extension] };
+  }
+  return null;
+}
+
+export const acceptedFiles = [...formats.flatMap((item) => Object.keys(item.files).map((ext) => `.${ext}`)), 'text/*'].join(',');
