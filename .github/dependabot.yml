@@ -14,3 +14,7 @@ updates:
     groups:
       npm-minor:
         update-types: [minor, patch]
+    ignore:
+      # Keep the Node types on the Node version used in CI.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
