@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import {
   ArrowDownToLine, ArrowRight, Braces, Check, CheckCheck, CircleAlert, CircleCheck, Clipboard, Code2, Database, FileCode2,
-  FileInput, FileText, Github, Globe2, Grip, LocateFixed, LockKeyhole, Palette, Pin, RotateCcw, Sparkles, TriangleAlert, Upload, WrapText, X,
+  FileInput, FileText, Globe2, Grip, LocateFixed, LockKeyhole, Palette, Pin, RotateCcw, Sparkles, TriangleAlert, Upload, WrapText, X,
 } from 'lucide-react';
 import { canHighlight, CodeView } from './components/CodeView';
 import { Compare, type Snapshot } from './components/Compare';
+import { GithubIcon } from './components/GithubIcon';
 import { JsonTree } from './components/JsonTree';
 import { useCopy } from './components/useCopy';
 import { decodeBytes, detectEncoding, encodings, type Encoding } from './encoding';
@@ -253,7 +254,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
         </a>
         <div className="topbar-right">
           <span className="topbar-tagline">{t.tagline}</span>
-          <a className="github-link" href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer" aria-label={t.opensource} title={t.opensource}><Github size={19} /></a>
+          <a className="github-link" href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer" aria-label={t.opensource} title={t.opensource}><GithubIcon size={19} /></a>
           <nav className="language-switch" aria-label={t.language}>
             <Globe2 size={15} />{localeLink('en', 'EN')}<span className="language-divider">/</span>{localeLink('ko', '한국어')}
           </nav>
@@ -373,7 +374,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
         </section>
       </main>
 
-      <footer><div className="footer-inner"><div className="footer-brand"><span className="brand-mark small"><Braces size={17} /></span><span>beautify<span className="brand-dot">.</span></span><span className="footer-divider" />{t.footer}</div><div className="footer-links"><span><LockKeyhole size={14} />{t.local}</span><a href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer"><Github size={15} />{t.opensource}<ArrowRight size={13} /></a></div></div></footer>
+      <footer><div className="footer-inner"><div className="footer-brand"><span className="brand-mark small"><Braces size={17} /></span><span>beautify<span className="brand-dot">.</span></span><span className="footer-divider" />{t.footer}</div><div className="footer-links"><span><LockKeyhole size={14} />{t.local}</span><a href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer"><GithubIcon size={15} />{t.opensource}<ArrowRight size={13} /></a></div></div></footer>
     </div>
   );
 }
