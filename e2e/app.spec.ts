@@ -1,0 +1,215 @@
+import { readFileSync } from 'node:fs';
+import { expect, test as base, type Page } from '@playwright/test';
+
+// Every test also fails on page errors, hydration mismatches and content security policy violations.
+const test = base.extend<{ problems: string[] }>({
+  problems: [async ({ page }, use) => {
+    const problems: string[] = [];
+    page.on('pageerror', (error) => problems.push(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
+    await use(problems);
+    expect(problems).toEqual([]);
+  }, { auto: true }],
+});
+
+const input = (page: Page) => page.getByRole('textbox', { name: 'Input' });
+const output = (page: Page) => page.locator('.output-body');
+const run = (page: Page) => page.getByRole('button', { name: 'Beautify' }).click();
+/** Sets a large value directly; simulated typing of megabytes is slow in the browser itself. */
+const setLarge = (page: Page, text: string) => input(page).evaluate((element, value) => {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(element, value);
+  element.dispatchEvent(new Event('input', { bubbles: true }));
+}, text);
+const domSize = (page: Page) => page.evaluate(() => document.querySelectorAll('*').length);
+
+function records(kilobytes: number): string {
+  const row = '{"id":1,"name":"some name","tags":["a","b"],"nested":{"x":1.5,"ok":true}}';
+  return `[${Array(Math.floor((kilobytes * 1024) / (row.length + 1))).fill(row).join(',')}]`;
+}
+
+test('keeps JSON values, warns about duplicates and applies options at once', async ({ page }) => {
+  await page.goto('');
+  await input(page).fill('{"b":12345678901234567890,"a":1.0,"a":2}');
+  await run(page);
+  await expect(output(page)).toContainText('"b": 12345678901234567890');
+  await expect(output(page)).toContainText('"a": 1.0');
+  await expect(page.getByText('Duplicate keys were found')).toBeVisible();
+  await page.getByLabel('Indent').selectOption('4');
+  await expect(output(page).locator('.code-line').nth(1).locator('code')).toHaveText('    "b": 12345678901234567890,');
+  await page.getByLabel('Sort keys').check();
+  await expect(output(page).locator('.code-line').nth(1)).toContainText('"a": 1.0');
+  await page.getByRole('button', { name: 'Minify' }).click();
+  await expect(output(page)).toContainText('{"a":1.0,"a":2,"b":12345678901234567890}');
+});
+
+test('stays responsive with 2 MB of JSON', async ({ page }) => {
+  await page.goto('');
+  await setLarge(page, records(1900));
+  await run(page);
+  await expect(page.locator('.status.success')).toBeVisible({ timeout: 10_000 });
+  await expect(output(page).locator('.code-line').first()).toBeVisible();
+  expect(await domSize(page)).toBeLessThan(3000);
+  await output(page).locator('.code-output').evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(output(page).locator('.code-line').last().locator('code')).toHaveText(']');
+
+  await page.getByRole('button', { name: 'Tree', exact: true }).click();
+  await expect(page.locator('.tree-row').first()).toBeVisible({ timeout: 10_000 });
+  expect(await domSize(page)).toBeLessThan(3000);
+});
+
+test('keeps text entered before the page has loaded', async ({ page }) => {
+  await page.route('**/assets/*.js', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1000)); await route.continue(); });
+  await page.goto('json/', { waitUntil: 'commit' });
+  await input(page).fill('{"early":1}');
+  await expect(output(page).locator('.empty-output')).toBeVisible();
+  await expect(input(page)).toHaveValue('{"early":1}');
+  await run(page);
+  await expect(output(page)).toContainText('"early": 1');
+});
+
+test('shows very long results up to the display limit', async ({ page }) => {
+  await page.goto('json/');
+  await setLarge(page, `[${Array(800_000).fill('1').join(',')}]`);
+  await run(page);
+  await expect(page.getByText('Only the first 700,000 lines')).toBeVisible({ timeout: 20_000 });
+  await output(page).locator('.code-output').evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(output(page).locator('.code-line').last()).toHaveAttribute('data-line', '700000');
+});
+
+test('searches the JSON tree and copies a path', async ({ page, context, browserName }) => {
+  // Only Chromium lets a test read the clipboard.
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('json/');
+  await page.getByRole('button', { name: 'Tree', exact: true }).click();
+  await page.getByRole('button', { name: 'Collapse all' }).click();
+  await expect(page.locator('.tree-row')).toHaveCount(1);
+  await page.getByLabel('Search keys and values').fill('developer');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.tree-row.selected')).toContainText('"developer"');
+  await expect(page.locator('.tree-selection code')).toHaveText('$.contributors[1].role');
+  await page.getByRole('button', { name: 'Copy path' }).click();
+  if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('$.contributors[1].role');
+});
+
+test('uses the selected SQL dialect', async ({ page }) => {
+  await page.goto('sql/');
+  await input(page).fill("select a::jsonb->>'k' from t");
+  await run(page);
+  await expect(page.getByRole('alert')).toBeVisible();
+  await page.getByLabel('Type').selectOption('postgresql');
+  await expect(output(page)).toContainText("a::jsonb ->> 'k'");
+});
+
+test('shows where an error is and lets the keyboard leave the input', async ({ page }) => {
+  await page.goto('json/');
+  await input(page).fill('{\n  "a": 1,\n  "b":\n}');
+  await run(page);
+  await expect(page.getByRole('alert')).toContainText('Line 4, column 1');
+  await page.getByRole('button', { name: 'Show in input' }).click();
+  expect(await input(page).evaluate((element: HTMLTextAreaElement) => element.value.slice(element.selectionStart, element.selectionEnd))).toBe('}');
+  await page.keyboard.press('Tab');
+  await expect(input(page)).not.toBeFocused();
+});
+
+test('converts and downloads CSV', async ({ page }) => {
+  await page.goto('json/');
+  await input(page).fill('[{"id":1,"user":{"name":"민"}}]');
+  await page.getByRole('button', { name: 'To CSV' }).click();
+  await expect(output(page)).toContainText('id,user.name');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]);
+  expect(download.suggestedFilename()).toBe('beautified.csv');
+  expect(readFileSync(await download.path(), 'utf8')).toBe('\ufeffid,user.name\n1,민');
+});
+
+test('opens files by type and recovers legacy Korean text', async ({ page }) => {
+  await page.goto('');
+  await page.locator('input[type=file]').setInputFiles({ name: 'note.md', mimeType: 'text/markdown', buffer: Buffer.from([0xc7, 0xd1, 0xb1, 0xdb]) });
+  await expect(input(page)).toHaveValue('한글');
+  await expect(page).toHaveURL(/\/markdown\/$/);
+  await expect(page.getByLabel('Encoding')).toHaveValue('euc-kr');
+  await page.locator('input[type=file]').setInputFiles({ name: 'style.scss', mimeType: 'text/plain', buffer: Buffer.from('.a{// note\n.b{color:red}}') });
+  await expect(page.getByLabel('Type')).toHaveValue('scss');
+  await run(page);
+  await expect(output(page)).toContainText('color: red;');
+});
+
+test('finds differences and can ignore key order', async ({ page }) => {
+  await page.goto('json/');
+  for (const text of ['{"a":1,"b":2}', '{"b":2,"a":1}']) {
+    await input(page).fill(text);
+    await run(page);
+    await page.getByRole('button', { name: 'Add to compare' }).click();
+  }
+  await page.getByRole('button', { name: 'Differences' }).click();
+  await expect(page.locator('.diff-bar')).toContainText(/[1-9] changes/);
+  await page.getByLabel('Ignore key order').check();
+  await expect(page.locator('.diff-bar')).toContainText('No differences');
+});
+
+test('cancels long work', async ({ page }) => {
+  await page.goto('javascript/');
+  await setLarge(page, Array.from({ length: 30_000 }, (_, i) => `function f${i}(a,b){if(a>b){return a*${i}}else{return [a,b].map(x=>x+1)}}`).join('\n'));
+  await run(page);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Beautify' })).toBeEnabled();
+  await input(page).fill('const a={b:1}');
+  await run(page);
+  await expect(output(page)).toContainText('const a = { b: 1 };');
+});
+
+test('has a static page for every format and language', async ({ page, request, browser }) => {
+  const html = await (await request.get('ko/sql/')).text();
+  expect(html).toContain('<html lang="ko">');
+  expect(html).toContain('<link rel="canonical" href="https://jiwon.io/beautify/ko/sql/" />');
+  expect(html).toContain('SQL 포매터 안내');
+  await page.goto('ko/sql/');
+  await page.getByRole('link', { name: 'YAML' }).click();
+  await expect(page).toHaveURL(/\/ko\/yaml\/$/);
+  await expect(page).toHaveTitle(/YAML 포매터/);
+  await page.getByRole('link', { name: 'EN', exact: true }).click();
+  await expect(page).toHaveURL(/\/beautify\/yaml\/$/);
+
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  const page2 = await plain.newPage();
+  await page2.goto('http://127.0.0.1:4173/beautify/xml/');
+  await expect(page2.getByRole('heading', { level: 1 })).toContainText('XML formatter');
+  await plain.close();
+});
+
+test('remembers Korean on the home page only', async ({ page }) => {
+  await page.goto('');
+  await page.getByRole('link', { name: '한국어' }).click();
+  await page.goto('');
+  await expect(page).toHaveURL(/\/beautify\/ko\/$/);
+  await page.goto('sql/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('works offline after the first visit', async ({ page, context }) => {
+  await page.goto('');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await context.setOffline(true);
+  await page.goto('sql/');
+  await run(page);
+  await expect(output(page)).toContainText('SELECT');
+  await page.goto('markdown/');
+  await run(page);
+  await expect(output(page)).toContainText('# Beautify');
+});
+
+test('blocks requests from page scripts', async ({ page, problems }) => {
+  await page.goto('');
+  expect(await page.evaluate(() => new Promise((resolve) => {
+    document.addEventListener('securitypolicyviolation', (event) => resolve(event.effectiveDirective));
+    fetch('https://example.com/').then(() => resolve('sent'), () => { /* wait for the event */ });
+  }))).toBe('connect-src');
+  problems.length = 0;
+});
+
+test('shows the editor on the first phone screen', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('');
+  expect((await input(page).boundingBox())!.y).toBeLessThan(480);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+});

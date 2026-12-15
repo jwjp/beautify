@@ -2,7 +2,7 @@
 
 **Make data make sense.** Beautify is a free, open-source formatter for the files developers work with every day. Paste text or open a local file, format it, inspect the result, then copy or download it.
 
-**Try it online:** [jwjp.github.io/beautify](https://jwjp.github.io/beautify/)
+**Try it online:** [jiwon.io/beautify](https://jiwon.io/beautify/)
 
 English is the default interface language. Switch to 한국어 from the header. [한국어 안내](README.ko.md)
 
@@ -10,13 +10,16 @@ English is the default interface language. Switch to 한국어 from the header. 
 
 ## Features
 
-- Format JSON, YAML, XML, HTML, CSS, JavaScript, SQL, and Markdown.
-- Explore JSON with a collapsible tree view.
-- Pin multiple formatted results in a side-by-side comparison area; rename, copy, remove, and scroll them together.
-- Choose 2 or 4 spaces of indentation, wrap long lines, and see syntax-highlighted output.
-- Open files by picker or drag and drop; copy or download the result.
+- Format JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, SQL, and Markdown.
+- Keep JSON values exactly as written: long numbers, `1.0`, key order, and duplicate keys (with a warning).
+- Read JSONC, JSON Lines, SCSS, Less, and eight database-specific SQL dialects.
+- Minify JSON, sort its keys, or convert JSON to YAML or CSV and YAML to JSON.
+- Explore JSON in a tree: search keys and values, then copy the path or value of any item.
+- Pin results side by side and see their differences, optionally ignoring JSON key order.
+- Jump from an error to the line that caused it.
+- Open files up to 10 MB by picker or drag and drop, including EUC-KR and other legacy encodings.
+- Work offline after the first visit, or install it as an app.
 - Use **Ctrl/⌘ + Enter** to format quickly.
-- Process content locally in the browser. There is no server endpoint for your input.
 
 ![Two formatted results in the comparison area](docs/comparison.png)
 
@@ -36,22 +39,25 @@ npm run build
 npm run preview
 ```
 
-Run the format tests with `npm test`.
+Run the unit tests with `npm test`. The end-to-end tests need Google Chrome, `npx playwright install firefox webkit` and a production build: `npm run build`, then `npm run test:e2e`. Use `npm run test:e2e -- --project=chrome` to test in Chrome only.
 
 ## Supported formats
 
 | Format | Engine |
 | --- | --- |
-| JSON | Native JSON parser/stringifier |
-| YAML, HTML, CSS, JavaScript, Markdown | [Prettier](https://prettier.io/) |
+| JSON, JSON Lines | Built-in lossless parser and printer (`src/json.ts`) |
+| JSONC, YAML, HTML, CSS, SCSS, Less, JavaScript, TypeScript, Markdown | [Prettier](https://prettier.io/) |
+| YAML to JSON | [yaml](https://eemeli.org/yaml/) |
 | XML | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) validation and [xml-formatter](https://github.com/chrisbottin/xml-formatter) |
 | SQL | [SQL Formatter](https://github.com/sql-formatter-org/sql-formatter) |
 
-The SQL option uses the library's general SQL dialect. SQL formatting does not verify that a query will run against your database. The XML formatter may change whitespace in mixed-content documents; review those documents before using the output.
+Choose the SQL dialect that matches your database. Formatting does not verify that a query will run. XML elements that contain text stay on one line so that their whitespace does not change. Converting YAML to JSON drops comments, and CSV stores arrays as JSON inside one cell.
 
 ## Privacy
 
-Formatting runs in your browser. Files you open and text you paste are not uploaded by this app. Only the interface language is saved in local storage; input and output are not persisted. Dependencies are bundled during the build, so the app does not need third-party formatting services at runtime.
+Formatting runs in your browser. Files you open and text you paste are not uploaded by this app. Only the interface language is saved in local storage; input and output are not persisted. The browser also caches the app's own files so that it works offline.
+
+Every dependency is bundled during the build. The published pages carry a content security policy that blocks network requests from page scripts. Background workers are outside that page policy; they only load the app's own formatting engines.
 
 ## Contributing
 
