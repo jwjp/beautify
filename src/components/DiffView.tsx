@@ -2,13 +2,13 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n';
-import type { DiffResult } from '../lineDiff';
+import type { DiffResult, DiffSide } from '../lineDiff';
 import { CancelledError, runDiff } from '../tasks';
 import { MAX_ROWS } from '../text';
 
 const signs = { same: ['', ''], changed: ['−', '+'], removed: ['−', ''], added: ['', '+'] } as const;
 
-export function DiffView({ left, right, ignoreKeyOrder, t }: { left: string; right: string; ignoreKeyOrder: boolean; t: Translations }) {
+export function DiffView({ left, right, ignoreKeyOrder, t }: { left: DiffSide; right: DiffSide; ignoreKeyOrder: boolean; t: Translations }) {
   const [result, setResult] = useState<DiffResult | null>(null);
   const [error, setError] = useState('');
   const [current, setCurrent] = useState(-1);
@@ -19,12 +19,12 @@ export function DiffView({ left, right, ignoreKeyOrder, t }: { left: string; rig
     setResult(null);
     setError('');
     setCurrent(-1);
-    runDiff(left, right, ignoreKeyOrder).then(
+    runDiff({ value: left.value, lines: left.lines }, { value: right.value, lines: right.lines }, ignoreKeyOrder).then(
       (value) => { if (active) setResult(value); },
       (reason: Error) => { if (active && !(reason instanceof CancelledError)) setError(reason.message); },
     );
     return () => { active = false; };
-  }, [left, right, ignoreKeyOrder]);
+  }, [left.value, left.lines, right.value, right.lines, ignoreKeyOrder]);
 
   // First row of every block of changes.
   const starts = useMemo(() => {

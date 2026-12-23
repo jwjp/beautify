@@ -1,8 +1,9 @@
 import type { Options, Plugin } from 'prettier';
 import type { SqlLanguage } from 'sql-formatter';
-import { InputError, toInputError } from './errors';
+import { InputError, positionAt, toInputError } from './errors';
 import type { Action, FormatId, IndentSize, OutputFormat } from './formats';
-import { parseJson, parseJsonLines, printJson, type DuplicateKey } from './json';
+import { parseJson, parseJsonLines, printJson, type Finding } from './json';
+import { printXml } from './xml';
 
 export type FormatRequest = {
   source: string;
@@ -18,7 +19,9 @@ export type FormatResult = {
   format: OutputFormat;
   /** Set when the output needs a different file extension than the format's default. */
   extension?: string;
-  duplicates: DuplicateKey[];
+  duplicates: Finding[];
+  /** YAML tags such as !Ref that JSON has no place for. */
+  droppedTags?: Finding[];
 };
 
 const pluginLoaders = {
@@ -44,9 +47,29 @@ async function formatXml(source: string, indent: number): Promise<string> {
   const { XMLValidator } = await import('fast-xml-parser');
   const validation = XMLValidator.validate(source);
   if (validation !== true) throw new InputError(validation.err.msg, validation.err.line, validation.err.col);
-  const { default: xmlFormat } = await import('xml-formatter');
-  // collapseContent keeps elements that contain text on one line, so their whitespace is not altered.
-  return xmlFormat(source, { indentation: ' '.repeat(indent), lineSeparator: '\n', throwOnFailure: true, collapseContent: true });
+  return printXml(source, indent);
+}
+
+/**
+ * Placeholders of common database libraries. Without these, sql-formatter splits "%s" into "% s" or rejects ":id".
+ * A colon after a word, bracket or another colon is an array slice, a path or a cast instead.
+ */
+const sqlPlaceholders = [
+  { regex: String.raw`%\(\w+\)s` },
+  { regex: String.raw`%s\b` },
+  { regex: '(?<![\\w:\\])"\'`]):[A-Za-z_]\\w*' },
+  { regex: String.raw`[#$]\{[^{}\n]+\}` },
+];
+
+async function formatSqlSource(source: string, language: string, indent: number): Promise<string> {
+  // DELIMITER belongs to the mysql command line client. Formatting would split "//" and break the script.
+  const delimiter = /^[ \t]*DELIMITER[ \t]+[^\s\w'"(),=]+[ \t]*$/im.exec(source);
+  if (delimiter && ['sql', 'mysql', 'mariadb'].includes(language)) {
+    const { line } = positionAt(source, delimiter.index);
+    throw new InputError('DELIMITER is a command of the mysql client, not SQL. Format the statements without it', line, 1);
+  }
+  const { format } = await import('sql-formatter');
+  return format(source, { language: language as SqlLanguage, tabWidth: indent, keywordCase: 'upper', paramTypes: { custom: sqlPlaceholders } });
 }
 
 async function runJson({ source, variant, indent, sortKeys, action }: FormatRequest): Promise<FormatResult> {
@@ -79,7 +102,8 @@ async function run(request: FormatRequest): Promise<FormatResult> {
   if (format === 'json') return runJson(request);
   if (format === 'yaml' && action === 'to-json') {
     const { yamlToJson } = await import('./convert');
-    return { output: printJson(yamlToJson(source), { indent }), format: 'json', duplicates: [] };
+    const { root, droppedTags } = yamlToJson(source);
+    return { output: printJson(root, { indent }), format: 'json', duplicates: [], droppedTags };
   }
   const done = (output: string, extension?: string): FormatResult => ({ output, format, extension, duplicates: [] });
   switch (format) {
@@ -90,10 +114,7 @@ async function run(request: FormatRequest): Promise<FormatResult> {
     case 'javascript': return done(await prettify(source, 'babel', ['babel', 'estree'], indent));
     case 'typescript': return done(await prettify(source, 'babel-ts', ['babel', 'estree'], indent));
     case 'markdown': return done(await prettify(source, 'markdown', ['markdown', 'html', 'postcss', 'babel', 'estree', 'yaml'], indent));
-    case 'sql': {
-      const { format: formatSql } = await import('sql-formatter');
-      return done(formatSql(source, { language: (variant || 'sql') as SqlLanguage, tabWidth: indent, keywordCase: 'upper' }));
-    }
+    case 'sql': return done(await formatSqlSource(source, variant || 'sql', indent));
   }
 }
 

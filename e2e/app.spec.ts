@@ -146,6 +146,19 @@ test('finds differences and can ignore key order', async ({ page }) => {
   await expect(page.locator('.diff-bar')).toContainText('No differences');
 });
 
+test('ignores key order in minified JSON Lines', async ({ page }) => {
+  await page.goto('json/');
+  await page.getByLabel('Type').selectOption('jsonl');
+  for (const text of ['{"a":1,"b":2}\n{"c":3}', '{"b":2,"a":1}\n{"c":3}']) {
+    await input(page).fill(text);
+    await page.getByRole('button', { name: 'Minify' }).click();
+    await page.getByRole('button', { name: 'Add to compare' }).click();
+  }
+  await page.getByRole('button', { name: 'Differences' }).click();
+  await page.getByLabel('Ignore key order').check();
+  await expect(page.locator('.diff-bar')).toContainText('No differences');
+});
+
 test('cancels long work', async ({ page }) => {
   await page.goto('javascript/');
   await setLarge(page, Array.from({ length: 30_000 }, (_, i) => `function f${i}(a,b){if(a>b){return a*${i}}else{return [a,b].map(x=>x+1)}}`).join('\n'));
@@ -155,6 +168,49 @@ test('cancels long work', async ({ page }) => {
   await input(page).fill('const a={b:1}');
   await run(page);
   await expect(output(page)).toContainText('const a = { b: 1 };');
+});
+
+test('accepts files dropped anywhere and leaves dragged text to the browser', async ({ page }) => {
+  await page.goto('json/');
+  const drop = (selector: string, kind: 'file' | 'text') => page.evaluate(([target, type]) => {
+    const data = new DataTransfer();
+    if (type === 'file') data.items.add(new File(['a: 1'], 'dropped.yml'));
+    else data.setData('text/plain', 'hello');
+    const event = new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true });
+    document.querySelector(target)!.dispatchEvent(event);
+    return event.defaultPrevented;
+  }, [selector, kind] as const);
+  expect(await drop('textarea', 'text')).toBe(false);
+  expect(await drop('footer', 'file')).toBe(true);
+  await expect(input(page)).toHaveValue('a: 1');
+  await expect(page).toHaveURL(/\/yaml\/$/);
+});
+
+test('brings the input back with undo after Clear and Load example', async ({ page }) => {
+  await page.goto('json/');
+  await input(page).fill('{"important":1}');
+  for (const button of ['Clear', 'Load example']) {
+    await page.getByRole('button', { name: button }).click();
+    await expect(input(page)).not.toHaveValue('{"important":1}');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(input(page)).toHaveValue('{"important":1}');
+  }
+  await run(page);
+  await expect(output(page)).toContainText('"important": 1');
+});
+
+test('keeps the file name and warns about YAML tags', async ({ page }) => {
+  await page.goto('');
+  const open = (name: string, text: string) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+  const download = async () => (await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download' }).click()]))[0].suggestedFilename();
+  await open('App.tsx', 'const a=<b>x</b>');
+  await run(page);
+  await expect(page.locator('.status.success')).toBeVisible();
+  expect(await download()).toBe('App.tsx');
+  await open('stack.yml', 'Bucket: !Ref Name');
+  await page.getByRole('button', { name: 'To JSON' }).click();
+  await expect(page.getByText('!Ref (Line 1)')).toBeVisible();
+  expect(await download()).toBe('stack.json');
 });
 
 test('has a static page for every format and language', async ({ page, request, browser }) => {

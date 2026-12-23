@@ -100,4 +100,12 @@ export function formatFromFilename(filename: string): { format: FormatId; varian
   return null;
 }
 
+/** Keeps the name of an opened file, and its extension too unless the result is of another type. */
+export function downloadName(opened: string | null, format: OutputFormat, extension = format === 'csv' ? 'csv' : getFormat(format).extension): string {
+  if (!opened) return `beautified.${extension}`;
+  const source = formatFromFilename(opened);
+  if (source?.format === format && (source.variant === null || source.variant === extension)) return opened;
+  return `${opened.replace(/(.)\.[^.]*$/, '$1')}.${extension}`;
+}
+
 export const acceptedFiles = [...formats.flatMap((item) => Object.keys(item.files).map((ext) => `.${ext}`)), 'text/*'].join(',');

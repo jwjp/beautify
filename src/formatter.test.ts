@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeBytes, detectEncoding } from './encoding';
-import { defaultVariant, formatFromFilename, formats, getFormat, type FormatId } from './formats';
+import { defaultVariant, downloadName, formatFromFilename, formats, getFormat, type FormatId } from './formats';
 import { formatSource, type FormatRequest } from './formatter';
 import { highlightLines } from './highlight';
 import { jsonPath, parseJson, printJson } from './json';
@@ -79,6 +79,12 @@ describe('conversion', () => {
     expect(JSON.parse(await text(yaml, 'yaml', { action: 'to-json' }))).toEqual([{ base: { x: 1, y: 2 }, use: { x: 1, y: 3 } }, [16]]);
   });
 
+  it('reports custom YAML tags that JSON cannot keep', async () => {
+    const result = await run('A: !Ref Bucket\nB: !!str 1\nC: !GetAtt [a, b]', 'yaml', { action: 'to-json' });
+    expect(JSON.parse(result.output)).toEqual({ A: 'Bucket', B: '1', C: ['a', 'b'] });
+    expect(result.droppedTags).toEqual([{ key: '!Ref', line: 1 }, { key: '!GetAtt', line: 3 }]);
+  });
+
   it('rejects YAML that JSON cannot represent or that refers to itself', async () => {
     await expect(run('a: .inf', 'yaml', { action: 'to-json' })).rejects.toThrow('infinity');
     await expect(run('a: &a [*a]', 'yaml', { action: 'to-json' })).rejects.toThrow();
@@ -120,6 +126,37 @@ describe('other formats', () => {
   it('does not alter whitespace in mixed XML content', async () => {
     expect(await text('<r><p>Hello <b>big</b> world</p><v> 1 </v></r>', 'xml')).toBe('<r>\n  <p>Hello <b>big</b> world</p>\n  <v> 1 </v>\n</r>');
     await expect(run('<a>\n<b></a>', 'xml')).rejects.toMatchObject({ line: 2 });
+    await expect(run('<a/>\n<b/>', 'xml')).rejects.toMatchObject({ line: 2, column: 1 });
+  });
+
+  it.each([
+    '<sep> </sep>', '<c>\n</c>', '<t>\n  hi\n</t>', '<p>a <b>b</b>\n  <i> c </i> d</p>', '<a><![CDATA[ <x>\n ]]></a>',
+    '<a xml:space="preserve"> <b/> </a>', `<a x="1 > 2" y='q "z"' z="1\n  2"/>`, '<a>&lt;&#10;</a>',
+  ])('keeps the content of %j', async (source) => {
+    expect(await text(`<r>${source}</r>`, 'xml')).toBe(`<r>\n  ${source}\n</r>`);
+  });
+
+  it('handles XML declarations, internal subsets, comments and deep nesting', async () => {
+    const source = '<?xml version="1.0"?><!DOCTYPE r [<!ENTITY a "b"><!-- c -->]><!-- c --><r  a = "1"\n b="2" ><x /><y></y></r >';
+    expect(await text(source, 'xml')).toBe('<?xml version="1.0"?>\n<!DOCTYPE r [<!ENTITY a "b"><!-- c -->]>\n<!-- c -->\n<r a = "1" b="2">\n  <x/>\n  <y></y>\n</r>');
+    const deep = await text(`${'<a>'.repeat(3000)}<b/>${'</a>'.repeat(3000)}`, 'xml');
+    expect(deep.split('\n')).toHaveLength(6001);
+  });
+
+  it('keeps SQL placeholders in one piece', async () => {
+    const flat = async (source: string, variant: string) => (await text(source, 'sql', { variant })).replace(/\s+/g, ' ');
+    for (const { id } of getFormat('sql').variants!) {
+      expect(await flat('select * from t where a = :id and b = %s and c = %(name)s', id)).toBe('SELECT * FROM t WHERE a = :id AND b = %s AND c = %(name)s');
+      expect(await flat('select * from t where a = ${x.y} and b = 1', id)).toBe('SELECT * FROM t WHERE a = ${x.y} AND b = 1');
+    }
+    // "#" starts a comment in MySQL, MariaDB and BigQuery, so #{id} only works elsewhere.
+    expect(await flat('select * from t where a = #{id} and b = 1', 'postgresql')).toBe('SELECT * FROM t WHERE a = #{id} AND b = 1');
+    expect(await flat('select a::int, b[1:2], $1, 10 % size from t', 'postgresql')).toBe('SELECT a::int, b[1:2], $1, 10 % size FROM t');
+    expect(await flat('select a:b.c from t', 'snowflake')).toContain('a:b.c');
+  });
+
+  it('refuses mysql client commands instead of breaking them', async () => {
+    await expect(run('select 1;\nDELIMITER //\nselect 2//', 'sql', { variant: 'mysql' })).rejects.toMatchObject({ line: 2 });
   });
 
   it('reports positions from each engine', async () => {
@@ -141,6 +178,16 @@ describe('helpers', () => {
     expect(formatFromFilename('a.constructor')).toBeNull();
   });
 
+  it('keeps the name of an opened file for the download', () => {
+    expect(downloadName(null, 'json')).toBe('beautified.json');
+    expect(downloadName('App.tsx', 'typescript')).toBe('App.tsx');
+    expect(downloadName('a.b.scss', 'css', 'scss')).toBe('a.b.scss');
+    expect(downloadName('log.ndjson', 'json', 'jsonl')).toBe('log.ndjson');
+    expect(downloadName('log.jsonl', 'json', 'json')).toBe('log.json');
+    expect(downloadName('data.json', 'csv')).toBe('data.csv');
+    expect(downloadName('.babelrc', 'json')).toBe('.babelrc.json');
+  });
+
   it('detects legacy Korean text', () => {
     const eucKr = new Uint8Array([0xc7, 0xd1, 0xb1, 0xdb]);
     expect(decodeBytes(eucKr, detectEncoding(eucKr))).toBe('한글');
@@ -160,10 +207,12 @@ describe('helpers', () => {
   });
 
   it('aligns changed lines and can ignore key order', () => {
-    const { rows, changes } = diffTexts('a\nb\nc', 'a\nx\ny\nc', false);
+    const { rows, changes } = diffTexts({ value: 'a\nb\nc' }, { value: 'a\nx\ny\nc' }, false);
     expect(changes).toBe(1);
     expect(rows.map((row) => row.type)).toEqual(['same', 'changed', 'added', 'same']);
-    expect(diffTexts('{"a":1,"b":2}', '{"b":2,"a":1}', true).changes).toBe(0);
-    expect(diffTexts('{"a":1.0}', '{"a":1}', true).changes).toBe(1);
+    expect(diffTexts({ value: '{"a":1,"b":2}' }, { value: '{"b":2,"a":1}' }, true).changes).toBe(0);
+    expect(diffTexts({ value: '{"a":1.0}' }, { value: '{"a":1}' }, true).changes).toBe(1);
+    const lines = { value: '{"a":1,"b":2}\n{"c":3}', lines: true };
+    expect(diffTexts(lines, { value: '{"b":2,"a":1}\n{"c":3}', lines: true }, true).changes).toBe(0);
   });
 });

@@ -16,19 +16,20 @@ export type JsonNode = {
   children: JsonNode[];
 };
 
-export type DuplicateKey = { key: string; line: number };
-export type ParsedJson = { root: JsonNode; duplicates: DuplicateKey[] };
+/** Something worth a warning, with the 1-based line where it was found. */
+export type Finding = { key: string; line: number };
+export type ParsedJson = { root: JsonNode; duplicates: Finding[] };
 
 const NO_CHILDREN: JsonNode[] = [];
 const MAX_DEPTH = 2000;
-const MAX_REPORTED_DUPLICATES = 5;
+export const MAX_FINDINGS = 5;
 const numberPattern = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const literals = [['true', 'boolean'], ['false', 'boolean'], ['null', 'null']] as const;
 
 /** `relaxed` also accepts comments and trailing commas (JSONC). */
 export function parseJson(text: string, { relaxed = false } = {}): ParsedJson {
   let pos = 0;
-  const duplicates: DuplicateKey[] = [];
+  const duplicates: Finding[] = [];
 
   function fail(message: string, offset = pos): never {
     const { line, column } = positionAt(text, offset);
@@ -136,7 +137,7 @@ export function parseJson(text: string, { relaxed = false } = {}): ParsedJson {
       key = readString();
       const name = decodeString(key);
       if (keys.has(name)) {
-        if (duplicates.length < MAX_REPORTED_DUPLICATES) duplicates.push({ key: name, line: positionAt(text, start).line });
+        if (duplicates.length < MAX_FINDINGS) duplicates.push({ key: name, line: positionAt(text, start).line });
       } else keys.add(name);
       skip();
       if (text[pos] !== ':') unexpected('":"');
@@ -214,7 +215,7 @@ export function jsonPath(node: JsonNode): string {
 /** Reads JSON Lines into one array node, keeping line numbers in errors. */
 export function parseJsonLines(text: string): ParsedJson {
   const root: JsonNode = { type: 'array', raw: '', key: null, index: 0, parent: null, children: [] };
-  const duplicates: DuplicateKey[] = [];
+  const duplicates: Finding[] = [];
   text.split('\n').forEach((line, index) => {
     if (!line.trim()) return;
     try {
@@ -223,7 +224,7 @@ export function parseJsonLines(text: string): ParsedJson {
       parsed.root.index = root.children.length;
       root.children.push(parsed.root);
       for (const item of parsed.duplicates) {
-        if (duplicates.length < MAX_REPORTED_DUPLICATES) duplicates.push({ key: item.key, line: index + 1 });
+        if (duplicates.length < MAX_FINDINGS) duplicates.push({ key: item.key, line: index + 1 });
       }
     } catch (error) {
       if (error instanceof InputError) throw new InputError(error.message, index + 1, error.column);

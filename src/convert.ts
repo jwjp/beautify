@@ -1,6 +1,6 @@
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Document, type Node } from 'yaml';
 import { InputError } from './errors';
-import { decodeString, printJson, type JsonNode } from './json';
+import { decodeString, MAX_FINDINGS, printJson, type Finding, type JsonNode } from './json';
 
 const MAX_YAML_NODES = 1_000_000;
 const MAX_YAML_DEPTH = 1000;
@@ -57,11 +57,20 @@ function attach(parent: JsonNode, child: JsonNode, key: string | null) {
   parent.children.push({ ...child, parent, index: parent.children.length, key });
 }
 
-export function yamlToJson(source: string): JsonNode {
+export function yamlToJson(source: string): { root: JsonNode; droppedTags: Finding[] } {
   const lineCounter = new LineCounter();
   const documents = parseAllDocuments(source, { intAsBigInt: true, lineCounter });
-  if (!Array.isArray(documents)) return scalar('null', 'null');
+  if (!Array.isArray(documents)) return { root: scalar('null', 'null'), droppedTags: [] };
   let budget = MAX_YAML_NODES;
+  const droppedTags: Finding[] = [];
+
+  // Standard tags only state the type, which JSON shows by itself. Others, such as !Ref, carry meaning.
+  function noteTag(node: unknown) {
+    const { tag, range } = node as Node & { tag?: string };
+    if (!tag || tag === '!' || tag.startsWith('tag:yaml.org,2002:') || droppedTags.length >= MAX_FINDINGS) return;
+    const line = range ? lineCounter.linePos(range[0]).line : 1;
+    if (!droppedTags.some((item) => item.key === tag && item.line === line)) droppedTags.push({ key: tag, line });
+  }
 
   function fail(message: string, node: unknown): never {
     const range = (node as Node | null)?.range;
@@ -78,6 +87,7 @@ export function yamlToJson(source: string): JsonNode {
   const convert = (doc: Document, input: unknown, depth: number): JsonNode => {
     if (--budget < 0 || depth > MAX_YAML_DEPTH) fail('This document is too large or refers to itself', input);
     const node = isAlias(input) ? input.resolve(doc) : input;
+    if (node) noteTag(node);
     if (isMap(node)) {
       const entries = new Map<string, JsonNode>();
       const merged = new Map<string, JsonNode>();
@@ -125,10 +135,10 @@ export function yamlToJson(source: string): JsonNode {
     }
     return convert(doc as Document, doc.contents, 0);
   });
-  if (results.length === 1) return results[0];
+  if (results.length === 1) return { root: results[0], droppedTags };
   const all = scalar('array', '');
   for (const item of results) attach(all, item, null);
-  return all;
+  return { root: all, droppedTags };
 }
 
 /** Nested objects become dotted columns; arrays stay in one cell as JSON. */

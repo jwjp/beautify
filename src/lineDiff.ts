@@ -1,16 +1,20 @@
 import { diffArrays } from 'diff';
 import { InputError } from './errors';
-import { parseJson, printJson } from './json';
+import { parseJson, parseJsonLines, printJson } from './json';
 
 /** Line numbers are 0-based; -1 means the side has no matching line. */
 export type DiffRow = { type: 'same' | 'changed' | 'added' | 'removed'; left: number; right: number };
 export type DiffResult = { rows: DiffRow[]; left: string[]; right: string[]; changes: number };
 
-const sorted = (text: string) => printJson(parseJson(text, { relaxed: true }).root, { indent: 2, sortKeys: true });
+/** `lines` marks JSON Lines, which is not a single JSON document. */
+export type DiffSide = { value: string; lines?: boolean };
 
-export function diffTexts(a: string, b: string, ignoreKeyOrder: boolean): DiffResult {
-  const left = (ignoreKeyOrder ? sorted(a) : a).split('\n');
-  const right = (ignoreKeyOrder ? sorted(b) : b).split('\n');
+const sorted = ({ value, lines }: DiffSide) =>
+  printJson((lines ? parseJsonLines(value) : parseJson(value, { relaxed: true })).root, { indent: 2, sortKeys: true });
+
+export function diffTexts(a: DiffSide, b: DiffSide, ignoreKeyOrder: boolean): DiffResult {
+  const left = (ignoreKeyOrder ? sorted(a) : a.value).split('\n');
+  const right = (ignoreKeyOrder ? sorted(b) : b.value).split('\n');
   const parts = diffArrays(left, right, { timeout: 8000 });
   if (!parts) throw new InputError('These results are too different to compare.');
   const rows: DiffRow[] = [];

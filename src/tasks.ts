@@ -1,12 +1,12 @@
 import { InputError } from './errors';
 import type { OutputFormat } from './formats';
 import type { FormatRequest, FormatResult } from './formatter';
-import type { DiffResult } from './lineDiff';
+import type { DiffResult, DiffSide } from './lineDiff';
 
 export type Task =
   | { kind: 'format'; request: FormatRequest }
   | { kind: 'highlight'; text: string; format: OutputFormat }
-  | { kind: 'diff'; left: string; right: string; ignoreKeyOrder: boolean };
+  | { kind: 'diff'; left: DiffSide; right: DiffSide; ignoreKeyOrder: boolean };
 
 export type WorkerReply =
   | { id: number; ok: true; value: unknown }
@@ -70,7 +70,7 @@ export function cancelFormat() {
   formatLane.cancel();
 }
 
-export function runDiff(left: string, right: string, ignoreKeyOrder: boolean): Promise<DiffResult> {
+export function runDiff(left: DiffSide, right: DiffSide, ignoreKeyOrder: boolean): Promise<DiffResult> {
   diffLane.cancel();
   return diffLane.run({ kind: 'diff', left, right, ignoreKeyOrder }) as Promise<DiffResult>;
 }

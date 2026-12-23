@@ -38,21 +38,21 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
   yaml: {
     en: {
       text: 'Clean up YAML configuration files and manifests with consistent indentation, or convert them to JSON.',
-      notes: ['Formatting keeps comments, anchors and multiple documents.', 'Converting to JSON resolves anchors and merge keys, and drops comments.', 'Several documents in one file become a JSON array.'],
+      notes: ['Formatting keeps comments, anchors and multiple documents.', 'Converting to JSON resolves anchors and merge keys, drops comments, and warns about custom tags such as !Ref.', 'Several documents in one file become a JSON array.'],
     },
     ko: {
       text: 'YAML 설정 파일과 매니페스트의 들여쓰기를 일정하게 정리하거나 JSON으로 변환합니다.',
-      notes: ['정리할 때 주석, 앵커, 여러 문서 구분을 유지합니다.', 'JSON으로 변환하면 앵커와 병합 키가 풀리고 주석은 제거됩니다.', '한 파일에 문서가 여러 개 있으면 JSON 배열로 바뀝니다.'],
+      notes: ['정리할 때 주석, 앵커, 여러 문서 구분을 유지합니다.', 'JSON으로 변환하면 앵커와 병합 키가 풀리고 주석은 제거되며, !Ref 같은 사용자 태그가 있으면 알려줍니다.', '한 파일에 문서가 여러 개 있으면 JSON 배열로 바뀝니다.'],
     },
   },
   xml: {
     en: {
       text: 'Check that XML is well formed and indent it. Works for SVG, RSS, XSD, XSLT and property lists too.',
-      notes: ['Elements that contain text stay on one line, so their whitespace does not change.', 'Errors show the line where the problem was found.', 'Documents are checked for well-formedness, not against a schema.'],
+      notes: ['Elements that contain text are kept as written, so their whitespace does not change.', 'Errors show the line where the problem was found.', 'Documents are checked for well-formedness, not against a schema.'],
     },
     ko: {
       text: 'XML 문법을 검사하고 들여쓰기를 정리합니다. SVG, RSS, XSD, XSLT, plist도 열 수 있습니다.',
-      notes: ['텍스트가 들어 있는 요소는 한 줄로 유지해 공백이 바뀌지 않습니다.', '오류가 발견된 줄을 알려줍니다.', '문법만 확인하며 스키마 검사는 하지 않습니다.'],
+      notes: ['텍스트가 들어 있는 요소는 원문 그대로 두어 공백이 바뀌지 않습니다.', '오류가 발견된 줄을 알려줍니다.', '문법만 확인하며 스키마 검사는 하지 않습니다.'],
     },
   },
   html: {

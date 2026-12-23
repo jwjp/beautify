@@ -7,7 +7,7 @@ import { CodeView } from './CodeView';
 import { DiffView } from './DiffView';
 import { useCopy } from './useCopy';
 
-export type Snapshot = { id: number; name: string; defaultName: string; format: OutputFormat; value: string };
+export type Snapshot = { id: number; name: string; defaultName: string; format: OutputFormat; value: string; lines?: boolean };
 
 export function Compare({ snapshots, setSnapshots, wrap, t, sectionRef }: {
   snapshots: Snapshot[]; setSnapshots: Dispatch<SetStateAction<Snapshot[]>>; wrap: boolean; t: Translations; sectionRef: Ref<HTMLElement>;
@@ -66,7 +66,7 @@ export function Compare({ snapshots, setSnapshots, wrap, t, sectionRef }: {
           {picker(t.changed, right.id, setRightId)}
           {bothJson && <label className="check"><input type="checkbox" checked={ignoreKeyOrder} onChange={(event) => setIgnoreKeyOrder(event.target.checked)} />{t.ignoreKeyOrder}</label>}
         </div>
-        <DiffView left={left.value} right={right.value} ignoreKeyOrder={bothJson && ignoreKeyOrder} t={t} />
+        <DiffView left={left} right={right} ignoreKeyOrder={bothJson && ignoreKeyOrder} t={t} />
       </div>}
 
       {snapshots.length === 0 ? (
