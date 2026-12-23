@@ -10,7 +10,7 @@ import { JsonTree } from './components/JsonTree';
 import { useCopy } from './components/useCopy';
 import { decodeBytes, detectEncoding, encodings, type Encoding } from './encoding';
 import type { InputError } from './errors';
-import { acceptedFiles, defaultVariant, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize } from './formats';
+import { acceptedFiles, defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize } from './formats';
 import type { FormatResult } from './formatter';
 import { translations, type Locale, type TranslationKey } from './i18n';
 import { parseJson, printJson } from './json';
@@ -57,6 +57,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const [isFormatting, setIsFormatting] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [file, setFile] = useState<{ bytes: Uint8Array; encoding: Encoding } | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const onCopyError = (failed: boolean) => setNotice(failed ? 'clipboardError' : null);
   const { copied, copy } = useCopy(onCopyError);
@@ -67,6 +68,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
 
   const variant = variants[format] ?? defaultVariant(format);
   const output = result?.output ?? '';
+  const saveAs = downloadName(fileName, result?.format ?? format, result?.extension);
   const status = problem ? 'error' : result ? 'success' : 'ready';
   const sourceInfo = useMemo(() => ({ lines: countLines(source), size: formatBytes(source) }), [source]);
   const outputInfo = useMemo(() => ({ lines: countLines(output), size: formatBytes(output) }), [output]);
@@ -113,12 +115,23 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     resetResult();
     setFile(null);
     setSource(value);
+    if (!value) setFileName(null);
+  }
+
+  /** Replaces the text the way typing does, so that the browser's own undo brings the previous text back. */
+  function replaceInput(value: string) {
+    const element = inputRef.current;
+    if (!element) return;
+    element.focus();
+    element.select();
+    if (!document.execCommand(value ? 'insertText' : 'delete', false, value)) updateSource(value);
+    setFileName(null);
   }
 
   function selectFormat(next: FormatId) {
     if (next !== format) {
       resetResult();
-      if (source === definition.sample || !source.trim()) { setSource(getFormat(next).sample); setFile(null); }
+      if (source === definition.sample || !source.trim()) { setSource(getFormat(next).sample); setFile(null); setFileName(null); }
     }
     navigate({ ...route, format: next });
   }
@@ -177,6 +190,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
       const inferred = formatFromFilename(opened.name);
       updateSource(decodeBytes(bytes, encoding));
       setFile({ bytes, encoding });
+      setFileName(opened.name);
       if (inferred) {
         navigate({ ...route, format: inferred.format });
         if (inferred.variant) setVariants((current) => ({ ...current, [inferred.format]: inferred.variant! }));
@@ -186,6 +200,29 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
       setNotice('readFailed');
     }
   }
+
+  // Files are accepted anywhere on the page. A missed drop would make the browser leave the page and lose the work.
+  const openDropped = useRef(openFile);
+  useEffect(() => { openDropped.current = openFile; });
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+    const onDragOver = (event: DragEvent) => { if (hasFiles(event)) { event.preventDefault(); setIsDragging(true); } };
+    const onDragLeave = (event: DragEvent) => { if (!event.relatedTarget) setIsDragging(false); };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setIsDragging(false);
+      void openDropped.current(event.dataTransfer?.files[0]);
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('dragleave', onDragLeave);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('dragleave', onDragLeave);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
 
   function changeEncoding(encoding: Encoding) {
     if (!file) return;
@@ -213,13 +250,12 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
 
   function downloadOutput() {
     if (!result) return;
-    const extension = result.format === 'csv' ? 'csv' : result.extension ?? getFormat(result.format).extension;
     // Excel needs the byte order mark to read UTF-8 CSV files correctly.
     const parts = result.format === 'csv' ? ['﻿', output] : [output];
     const url = URL.createObjectURL(new Blob(parts, { type: 'text/plain;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `beautified.${extension}`;
+    link.download = saveAs;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -233,7 +269,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
       let number = 1;
       while (current.some((item) => item.name === `${label} ${number}`)) number++;
       const defaultName = `${label} ${number}`;
-      return [...current, { id, name: defaultName, defaultName, format: outputFormat, value: output }];
+      return [...current, { id, name: defaultName, defaultName, format: outputFormat, value: output, lines: result.extension === 'jsonl' }];
     });
   }
 
@@ -285,15 +321,12 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
           </div>
 
           <div className="editor-grid">
-            <section className={`editor-card input-card ${isDragging ? 'dragging' : ''}`} aria-labelledby="input-heading"
-              onDragOver={(event) => { event.preventDefault(); setIsDragging(true); }}
-              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false); }}
-              onDrop={(event) => { event.preventDefault(); setIsDragging(false); void openFile(event.dataTransfer.files[0]); }}>
+            <section className={`editor-card input-card ${isDragging ? 'dragging' : ''}`} aria-labelledby="input-heading">
               <div className="editor-header">
                 <div className="editor-heading"><span className="editor-icon input-icon"><FileInput size={18} /></span><div><h3 id="input-heading">{t.input}</h3><p>{t.inputSub}</p></div></div>
                 <div className="header-actions">
-                  <button className="icon-text-button" onClick={() => { updateSource(definition.sample); inputRef.current?.focus(); }} title={t.sample} aria-label={t.sample}><RotateCcw size={16} /><span>{t.sample}</span></button>
-                  <button className="icon-button" onClick={() => { updateSource(''); inputRef.current?.focus(); }} aria-label={t.clear} title={t.clear}><X size={17} /></button>
+                  <button className="icon-text-button" onClick={() => replaceInput(definition.sample)} title={t.sample} aria-label={t.sample}><RotateCcw size={16} /><span>{t.sample}</span></button>
+                  <button className="icon-button" onClick={() => replaceInput('')} aria-label={t.clear} title={t.clear}><X size={17} /></button>
                 </div>
               </div>
               <div className="editor-body input-body"><textarea ref={inputRef} value={source} onChange={(event) => updateSource(event.target.value)} onKeyDown={onKeyDown} placeholder={t.pastePlaceholder} aria-label={t.input} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" /></div>
@@ -312,7 +345,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
                 <div className="header-actions">
                   <button className="icon-text-button compare-add-button" onClick={addToCompare} disabled={!result} title={t.addToCompare} aria-label={t.addToCompare}><Pin size={16} /><span>{t.addToCompare}</span></button>
                   <button className="icon-text-button" onClick={() => void copy('output', output)} disabled={!result} title={t.copy} aria-label={copied ? t.copied : t.copy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}<span>{copied ? t.copied : t.copy}</span></button>
-                  <button className="icon-button" onClick={downloadOutput} disabled={!result} title={t.download} aria-label={t.download}><ArrowDownToLine size={17} /></button>
+                  <button className="icon-button" onClick={downloadOutput} disabled={!result} title={`${t.download} (${saveAs})`} aria-label={t.download}><ArrowDownToLine size={17} /></button>
                 </div>
               </div>
               <div className="output-tabs">
@@ -345,6 +378,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
           </div>}
           {notice && <div className="error-banner" role="alert"><CircleAlert size={17} /><span>{t[notice]}</span></div>}
           {result && result.duplicates.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.duplicates} {result.duplicates.map((item) => `"${item.key}" (${lineLabel(item.line)})`).join(', ')}</span></div>}
+          {result?.droppedTags && result.droppedTags.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.droppedTags} {result.droppedTags.map((item) => `${item.key} (${lineLabel(item.line)})`).join(', ')}</span></div>}
           {result && !tree && !canHighlight(output, result.format) && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.noHighlight}</span></div>}
           {result && !tree && outputInfo.lines > MAX_ROWS && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.cutRows}</span></div>}
 

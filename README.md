@@ -48,10 +48,10 @@ Run the unit tests with `npm test`. The end-to-end tests need Google Chrome, `np
 | JSON, JSON Lines | Built-in lossless parser and printer (`src/json.ts`) |
 | JSONC, YAML, HTML, CSS, SCSS, Less, JavaScript, TypeScript, Markdown | [Prettier](https://prettier.io/) |
 | YAML to JSON | [yaml](https://eemeli.org/yaml/) |
-| XML | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) validation and [xml-formatter](https://github.com/chrisbottin/xml-formatter) |
+| XML | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) validation and a built-in printer (`src/xml.ts`) |
 | SQL | [SQL Formatter](https://github.com/sql-formatter-org/sql-formatter) |
 
-Choose the SQL dialect that matches your database. Formatting does not verify that a query will run. XML elements that contain text stay on one line so that their whitespace does not change. Converting YAML to JSON drops comments, and CSV stores arrays as JSON inside one cell.
+Choose the SQL dialect that matches your database. Formatting does not verify that a query will run. XML elements that contain text are kept exactly as written, so their whitespace does not change. Converting YAML to JSON drops comments and lists the custom tags it had to remove, and CSV stores arrays as JSON inside one cell.
 
 ## Privacy
 
