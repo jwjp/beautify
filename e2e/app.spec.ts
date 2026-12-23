@@ -58,9 +58,13 @@ test('stays responsive with 2 MB of JSON', async ({ page }) => {
 });
 
 test('keeps text entered before the page has loaded', async ({ page }) => {
-  await page.route('**/assets/*.js', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1000)); await route.continue(); });
+  // The script is held back until the text is in, however slow the browser is.
+  let release = () => {};
+  const typed = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/*.js', async (route) => { await typed; await route.continue(); });
   await page.goto('json/', { waitUntil: 'commit' });
   await input(page).fill('{"early":1}');
+  release();
   await expect(output(page).locator('.empty-output')).toBeVisible();
   await expect(input(page)).toHaveValue('{"early":1}');
   await run(page);

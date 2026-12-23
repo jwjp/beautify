@@ -1,40 +1,32 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import {
-  ArrowDownToLine, ArrowRight, Braces, Check, CheckCheck, CircleAlert, CircleCheck, Clipboard, Code2, Database, FileCode2,
-  FileInput, FileText, Globe2, Grip, LocateFixed, LockKeyhole, Palette, Pin, RotateCcw, Sparkles, TriangleAlert, Upload, WrapText, X,
-} from 'lucide-react';
-import { canHighlight, CodeView } from './components/CodeView';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowRight, Braces, Code2, Database, FileCode2, FileText, Grip, LockKeyhole, Palette } from 'lucide-react';
 import { Compare, type Snapshot } from './components/Compare';
-import { GithubIcon } from './components/GithubIcon';
-import { JsonTree } from './components/JsonTree';
-import { useCopy } from './components/useCopy';
-import { decodeBytes, detectEncoding, encodings, type Encoding } from './encoding';
+import { InputPanel } from './components/InputPanel';
+import { Footer, Header } from './components/Layout';
+import { Messages, type Problem } from './components/Messages';
+import { OptionsBar, type Options } from './components/OptionsBar';
+import { OutputPanel, type View } from './components/OutputPanel';
+import { base, PageLink } from './components/PageLink';
+import { decodeBytes, detectEncoding, type Encoding } from './encoding';
 import type { InputError } from './errors';
-import { acceptedFiles, defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize } from './formats';
+import { defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize } from './formats';
 import type { FormatResult } from './formatter';
 import { translations, type Locale, type TranslationKey } from './i18n';
 import { parseJson, printJson } from './json';
 import { getGuide, pageMeta, routePath, type Route } from './pages';
 import { CancelledError, cancelFormat, runFormat } from './tasks';
-import { countLines, formatBytes, MAX_ROWS } from './text';
+import { countLines, formatBytes } from './text';
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const LOCALE_KEY = 'beautify-locale';
-const base = import.meta.env.BASE_URL;
 
 const formatIcons: Record<FormatId, typeof Braces> = {
   json: Braces, yaml: Grip, xml: Code2, html: FileCode2, css: Palette,
   javascript: FileCode2, typescript: FileCode2, sql: Database, markdown: FileText,
 };
 
-type Options = { variant: string; indent: IndentSize; sortKeys: boolean };
-type Problem = { key: TranslationKey } | { message: string; line?: number; column?: number };
-
 const initialResult = (format: FormatId): FormatResult | null =>
   format === 'json' ? { output: printJson(parseJson(getFormat('json').sample).root), format: 'json', extension: 'json', duplicates: [] } : null;
-
-/** Lets modified clicks open the link normally. */
-const isPlainClick = (event: MouseEvent) => event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
 
 /** `earlyInput` is text that was entered before the script of a static page had loaded. */
 function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: string }) {
@@ -51,7 +43,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const [indent, setIndent] = useState<IndentSize>(2);
   const [sortKeys, setSortKeys] = useState(false);
   const [wrap, setWrap] = useState(false);
-  const [view, setView] = useState<'code' | 'tree'>('code');
+  const [view, setView] = useState<View>('code');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [notice, setNotice] = useState<TranslationKey | null>(null);
   const [isFormatting, setIsFormatting] = useState(false);
@@ -60,9 +52,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const [fileName, setFileName] = useState<string | null>(null);
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const onCopyError = (failed: boolean) => setNotice(failed ? 'clipboardError' : null);
-  const { copied, copy } = useCopy(onCopyError);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const compareRef = useRef<HTMLElement>(null);
   const nextSnapshotId = useRef(1);
 
@@ -70,7 +60,6 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const output = result?.output ?? '';
   const saveAs = downloadName(fileName, result?.format ?? format, result?.extension);
   const status = problem ? 'error' : result ? 'success' : 'ready';
-  const sourceInfo = useMemo(() => ({ lines: countLines(source), size: formatBytes(source) }), [source]);
   const outputInfo = useMemo(() => ({ lines: countLines(output), size: formatBytes(output) }), [output]);
   const guide = getGuide(format, locale);
   // Minified JSON Lines is the one JSON result that is not a single document.
@@ -273,29 +262,9 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     });
   }
 
-  const lineLabel = (line: number) => (locale === 'ko' ? `${line}${t.line}` : `${t.line} ${line}`);
-  const columnLabel = (column: number) => (locale === 'ko' ? ` ${column}${t.column}` : `, ${t.column} ${column}`);
-
-  const localeLink = (target: Locale, label: string) => (
-    <a className={locale === target ? 'selected' : ''} href={base + routePath({ ...route, locale: target })} hrefLang={target} lang={target} aria-current={locale === target ? 'true' : undefined}
-      onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); selectLocale(target); } }}>{label}</a>
-  );
-
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#top" aria-label="Beautify">
-          <span className="brand-mark"><Braces size={23} strokeWidth={2.4} /></span>
-          <span className="brand-word">beautify<span className="brand-dot">.</span></span>
-        </a>
-        <div className="topbar-right">
-          <span className="topbar-tagline">{t.tagline}</span>
-          <a className="github-link" href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer" aria-label={t.opensource} title={t.opensource}><GithubIcon size={19} /></a>
-          <nav className="language-switch" aria-label={t.language}>
-            <Globe2 size={15} />{localeLink('en', 'EN')}<span className="language-divider">/</span>{localeLink('ko', '한국어')}
-          </nav>
-        </div>
-      </header>
+      <Header route={route} t={t} onLocale={selectLocale} />
 
       <main id="top">
         <section className="hero">
@@ -312,90 +281,26 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
             <nav className="format-list" aria-label={t.formats}>
               {formats.map((item) => {
                 const Icon = formatIcons[item.id];
-                return <a key={item.id} href={base + routePath({ locale, format: item.id })} className={`format-button ${format === item.id ? 'active' : ''}`} aria-current={format === item.id ? 'true' : undefined}
-                  onClick={(event) => { if (isPlainClick(event)) { event.preventDefault(); selectFormat(item.id); } }}>
+                return <PageLink key={item.id} to={{ locale, format: item.id }} onOpen={() => selectFormat(item.id)} className={`format-button ${format === item.id ? 'active' : ''}`} aria-current={format === item.id ? 'true' : undefined}>
                   <Icon size={17} strokeWidth={1.9} /><span>{item.name}</span>
-                </a>;
+                </PageLink>;
               })}
             </nav>
           </div>
 
           <div className="editor-grid">
-            <section className={`editor-card input-card ${isDragging ? 'dragging' : ''}`} aria-labelledby="input-heading">
-              <div className="editor-header">
-                <div className="editor-heading"><span className="editor-icon input-icon"><FileInput size={18} /></span><div><h3 id="input-heading">{t.input}</h3><p>{t.inputSub}</p></div></div>
-                <div className="header-actions">
-                  <button className="icon-text-button" onClick={() => replaceInput(definition.sample)} title={t.sample} aria-label={t.sample}><RotateCcw size={16} /><span>{t.sample}</span></button>
-                  <button className="icon-button" onClick={() => replaceInput('')} aria-label={t.clear} title={t.clear}><X size={17} /></button>
-                </div>
-              </div>
-              <div className="editor-body input-body"><textarea ref={inputRef} value={source} onChange={(event) => updateSource(event.target.value)} onKeyDown={onKeyDown} placeholder={t.pastePlaceholder} aria-label={t.input} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" /></div>
-              {isDragging && <div className="drop-overlay"><Upload size={28} /><span>{t.upload}</span></div>}
-              <div className="editor-footer">
-                <button className="footer-action" onClick={() => fileRef.current?.click()}><Upload size={15} />{t.upload}</button>
-                <input ref={fileRef} type="file" accept={acceptedFiles} hidden onChange={(event) => { void openFile(event.target.files?.[0]); event.target.value = ''; }} />
-                {file && <label className="encoding">{t.encoding}<select value={file.encoding} onChange={(event) => changeEncoding(event.target.value as Encoding)}>{encodings.map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}</select></label>}
-                <span className="editor-meta">{sourceInfo.lines} {t.lines} <span>·</span> {sourceInfo.size}</span>
-              </div>
-            </section>
-
-            <section className="editor-card output-card" aria-labelledby="output-heading" aria-busy={isFormatting}>
-              <div className="editor-header">
-                <div className="editor-heading"><span className="editor-icon output-icon"><CheckCheck size={18} /></span><div><h3 id="output-heading">{t.output}{result && result.format !== format ? ` · ${formatLabel(result.format)}` : ''}</h3><p>{t.outputSub}</p></div></div>
-                <div className="header-actions">
-                  <button className="icon-text-button compare-add-button" onClick={addToCompare} disabled={!result} title={t.addToCompare} aria-label={t.addToCompare}><Pin size={16} /><span>{t.addToCompare}</span></button>
-                  <button className="icon-text-button" onClick={() => void copy('output', output)} disabled={!result} title={t.copy} aria-label={copied ? t.copied : t.copy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}<span>{copied ? t.copied : t.copy}</span></button>
-                  <button className="icon-button" onClick={downloadOutput} disabled={!result} title={`${t.download} (${saveAs})`} aria-label={t.download}><ArrowDownToLine size={17} /></button>
-                </div>
-              </div>
-              <div className="output-tabs">
-                <div className="tab-group">
-                  <button className={tree ? '' : 'active'} aria-pressed={!tree} onClick={() => setView('code')}><Code2 size={14} />{t.code}</button>
-                  {hasTree && <button className={tree ? 'active' : ''} aria-pressed={!!tree} onClick={() => setView('tree')}><Braces size={14} />{t.tree}</button>}
-                </div>
-                <button className={`wrap-button ${wrap ? 'active' : ''}`} onClick={() => setWrap(!wrap)} aria-pressed={wrap} title={t.wrap}><WrapText size={16} /><span>{t.wrap}</span></button>
-              </div>
-              <div className="editor-body output-body">
-                {!result ? <div className="empty-output"><div className="empty-icon"><Braces size={25} /></div><span>{isFormatting ? t.formatting : t.noOutput}</span></div>
-                  : tree ? <JsonTree root={tree} t={t} onCopyError={onCopyError} />
-                    : <CodeView value={output} format={result.format} wrap={wrap} label={t.code} />}
-              </div>
-              <div className="editor-footer">
-                <span className={`status ${status}`} role="status">
-                  {status === 'error' ? <CircleAlert size={15} /> : status === 'success' ? <CircleCheck size={15} /> : <span className="status-dot" />}
-                  {isFormatting ? t.formatting : status === 'error' ? t.error : status === 'success' ? t.success : t.ready}
-                </span>
-                <span className="editor-meta">{result ? `${outputInfo.lines} ${t.lines} · ${outputInfo.size}` : '—'}</span>
-              </div>
-            </section>
+            <InputPanel t={t} source={source} sample={definition.sample} encoding={file?.encoding} isDragging={isDragging} inputRef={inputRef}
+              onChange={updateSource} onReplace={replaceInput} onOpen={(opened) => void openFile(opened)} onEncoding={changeEncoding} onKeyDown={onKeyDown} />
+            <OutputPanel t={t} format={format} result={result} outputInfo={outputInfo} status={status} isFormatting={isFormatting}
+              hasTree={hasTree} tree={tree} wrap={wrap} saveAs={saveAs}
+              onView={setView} onWrap={setWrap} onPin={addToCompare} onDownload={downloadOutput} onCopyError={onCopyError} />
           </div>
 
-          {problem && <div className="error-banner" role="alert"><CircleAlert size={17} />
-            {'key' in problem ? <span>{t[problem.key]}</span> : <>
-              <span>{problem.line !== undefined && <strong>{lineLabel(problem.line)}{problem.column !== undefined && columnLabel(problem.column)}: </strong>}{problem.message}</span>
-              {problem.line !== undefined && <button onClick={() => showLine(problem.line!)}><LocateFixed size={14} />{t.goToLine}</button>}
-            </>}
-          </div>}
-          {notice && <div className="error-banner" role="alert"><CircleAlert size={17} /><span>{t[notice]}</span></div>}
-          {result && result.duplicates.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.duplicates} {result.duplicates.map((item) => `"${item.key}" (${lineLabel(item.line)})`).join(', ')}</span></div>}
-          {result?.droppedTags && result.droppedTags.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.droppedTags} {result.droppedTags.map((item) => `${item.key} (${lineLabel(item.line)})`).join(', ')}</span></div>}
-          {result && !tree && !canHighlight(output, result.format) && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.noHighlight}</span></div>}
-          {result && !tree && outputInfo.lines > MAX_ROWS && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.cutRows}</span></div>}
+          <Messages t={t} locale={locale} problem={problem} notice={notice} result={result} tree={!!tree} lines={outputInfo.lines} onShowLine={showLine} />
 
-          <div className="action-row">
-            <div className="settings">
-              {definition.variants && <label>{t.variant}<select value={variant} onChange={(event) => changeOption({ variant: event.target.value })}>{definition.variants.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-              <label>{t.indent}<select value={indent} onChange={(event) => changeOption({ indent: Number(event.target.value) as IndentSize })}><option value="2">2 {t.spaces}</option><option value="4">4 {t.spaces}</option></select></label>
-              {format === 'json' && variant !== 'jsonc' && <label className="check"><input type="checkbox" checked={sortKeys} onChange={(event) => changeOption({ sortKeys: event.target.checked })} />{t.sortKeys}</label>}
-              <span className="keyboard-hint"><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd></span>
-            </div>
-            <div className="action-buttons">
-              {snapshots.length > 0 && <button className="comparison-jump" onClick={() => compareRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Pin size={15} />{t.compare} <span>{snapshots.length}</span></button>}
-              {isFormatting ? <button className="secondary-button" onClick={cancel}><X size={15} />{t.cancel}</button>
-                : definition.actions.map((action) => <button key={action} className="secondary-button" onClick={() => void run(action)}>{t[action]}</button>)}
-              <button className="primary-button" onClick={() => void run('format')} disabled={isFormatting}><Sparkles size={17} />{isFormatting ? t.formatting : t.format}<ArrowRight size={17} /></button>
-            </div>
-          </div>
+          <OptionsBar t={t} definition={definition} options={{ variant, indent, sortKeys }} isFormatting={isFormatting} pinned={snapshots.length}
+            onOption={changeOption} onRun={(action) => void run(action)} onCancel={cancel}
+            onShowPinned={() => compareRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
           <p className="file-hint">{t.fileHint} {Object.keys(definition.files).map((extension) => `.${extension}`).join(', ')}</p>
         </section>
 
@@ -408,7 +313,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
         </section>
       </main>
 
-      <footer><div className="footer-inner"><div className="footer-brand"><span className="brand-mark small"><Braces size={17} /></span><span>beautify<span className="brand-dot">.</span></span><span className="footer-divider" />{t.footer}</div><div className="footer-links"><span><LockKeyhole size={14} />{t.local}</span><a href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer"><GithubIcon size={15} />{t.opensource}<ArrowRight size={13} /></a></div></div></footer>
+      <Footer t={t} />
     </div>
   );
 }
