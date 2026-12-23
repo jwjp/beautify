@@ -1,4 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { diffWordsWithSpace } from 'diff';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Translations } from '../i18n';
@@ -7,6 +8,19 @@ import { CancelledError, runDiff } from '../tasks';
 import { MAX_ROWS } from '../text';
 
 const signs = { same: ['', ''], changed: ['−', '+'], removed: ['−', ''], added: ['', '+'] } as const;
+
+const MAX_WORD_DIFF_CHARS = 2000;
+
+/** Marks the changed words of one side of a changed line. Lines with little in common stay plain. */
+function markWords(left: string, right: string, side: 0 | 1) {
+  const text = side === 0 ? left : right;
+  if (left.length + right.length > MAX_WORD_DIFF_CHARS) return text;
+  const parts = diffWordsWithSpace(left, right);
+  const shared = parts.reduce((sum, part) => sum + (part.added || part.removed ? 0 : part.value.trim().length), 0);
+  if (shared * 4 < Math.max(left.trim().length, right.trim().length)) return text;
+  return parts.filter((part) => !(side === 0 ? part.added : part.removed))
+    .map((part, index) => (part.added || part.removed ? <mark key={index}>{part.value}</mark> : part.value));
+}
 
 export function DiffView({ left, right, ignoreKeyOrder, t }: { left: DiffSide; right: DiffSide; ignoreKeyOrder: boolean; t: Translations }) {
   const [result, setResult] = useState<DiffResult | null>(null);
@@ -62,7 +76,7 @@ export function DiffView({ left, right, ignoreKeyOrder, t }: { left: DiffSide; r
                 <div className={`diff-cell ${kind}`}>
                   <span className="diff-number" data-line={index < 0 ? '' : index + 1} />
                   <span className="diff-sign">{sign}</span>
-                  <code>{index < 0 ? '' : (side === 0 ? result.left : result.right)[index]}</code>
+                  <code>{index < 0 ? '' : row.type === 'changed' ? markWords(result.left[row.left], result.right[row.right], side) : (side === 0 ? result.left : result.right)[index]}</code>
                 </div>
               );
             };

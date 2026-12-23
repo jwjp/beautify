@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowRight, Braces, Code2, Database, FileCode2, FileText, Grip, LockKeyhole, Palette } from 'lucide-react';
 import { Compare, type Snapshot } from './components/Compare';
 import { InputPanel } from './components/InputPanel';
 import { Footer, Header } from './components/Layout';
-import { Messages, type Problem } from './components/Messages';
+import { Messages, Suggestion, type Problem } from './components/Messages';
 import { OptionsBar, type Options } from './components/OptionsBar';
 import { OutputPanel, type View } from './components/OutputPanel';
 import { base, PageLink } from './components/PageLink';
+import { suggestFormat, type Guess } from './detect';
 import { decodeBytes, detectEncoding, type Encoding } from './encoding';
 import type { InputError } from './errors';
-import { defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize } from './formats';
+import { defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize, type OutputFormat } from './formats';
 import type { FormatResult } from './formatter';
 import { translations, type Locale, type TranslationKey } from './i18n';
 import { parseJson, printJson } from './json';
@@ -58,6 +59,8 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
 
   const variant = variants[format] ?? defaultVariant(format);
   const output = result?.output ?? '';
+  const settled = useDeferredValue(source);
+  const guess = useMemo(() => (settled === definition.sample ? null : suggestFormat(settled, format, variant)), [settled, definition, format, variant]);
   const saveAs = downloadName(fileName, result?.format ?? format, result?.extension);
   const status = problem ? 'error' : result ? 'success' : 'ready';
   const outputInfo = useMemo(() => ({ lines: countLines(output), size: formatBytes(output) }), [output]);
@@ -125,7 +128,15 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     navigate({ ...route, format: next });
   }
 
-  async function run(action: Action, changes: Partial<Options> = {}) {
+  /** Switches to the suggested format, keeping the text, and formats it. */
+  function acceptGuess({ format: next, variant: nextVariant }: Guess) {
+    resetResult();
+    if (nextVariant) setVariants((current) => ({ ...current, [next]: nextVariant }));
+    if (next !== format) navigate({ ...route, format: next });
+    void run('format', { variant: nextVariant ?? variants[next] ?? defaultVariant(next) }, next);
+  }
+
+  async function run(action: Action, changes: Partial<Options> = {}, target = format) {
     setNotice(null);
     if (!source.trim()) {
       setResult(null);
@@ -139,7 +150,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     setIsFormatting(true);
     setProblem(null);
     try {
-      setResult(await runFormat({ source, format, action, ...options }));
+      setResult(await runFormat({ source, format: target, action, ...options }));
       setIsFormatting(false);
     } catch (error) {
       if (error instanceof CancelledError) return;
@@ -249,16 +260,13 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function addToCompare() {
-    if (!result) return;
+  function addToCompare(label: string, value: string, valueFormat: OutputFormat, lines: boolean) {
     const id = nextSnapshotId.current++;
-    const outputFormat = result.format;
-    const label = formatLabel(outputFormat);
     setSnapshots((current) => {
       let number = 1;
       while (current.some((item) => item.name === `${label} ${number}`)) number++;
       const defaultName = `${label} ${number}`;
-      return [...current, { id, name: defaultName, defaultName, format: outputFormat, value: output, lines: result.extension === 'jsonl' }];
+      return [...current, { id, name: defaultName, defaultName, format: valueFormat, value, lines }];
     });
   }
 
@@ -290,12 +298,14 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
 
           <div className="editor-grid">
             <InputPanel t={t} source={source} sample={definition.sample} encoding={file?.encoding} isDragging={isDragging} inputRef={inputRef}
-              onChange={updateSource} onReplace={replaceInput} onOpen={(opened) => void openFile(opened)} onEncoding={changeEncoding} onKeyDown={onKeyDown} />
+              onChange={updateSource} onReplace={replaceInput} onOpen={(opened) => void openFile(opened)} onEncoding={changeEncoding} onKeyDown={onKeyDown}
+              onPin={() => addToCompare(`${definition.name} ${t.inputLabel}`, source.replace(/\r\n?/g, '\n'), format, variant === 'jsonl')} />
             <OutputPanel t={t} format={format} result={result} outputInfo={outputInfo} status={status} isFormatting={isFormatting}
               hasTree={hasTree} tree={tree} wrap={wrap} saveAs={saveAs}
-              onView={setView} onWrap={setWrap} onPin={addToCompare} onDownload={downloadOutput} onCopyError={onCopyError} />
+              onView={setView} onWrap={setWrap} onPin={() => { if (result) addToCompare(formatLabel(result.format), output, result.format, result.extension === 'jsonl'); }} onDownload={downloadOutput} onCopyError={onCopyError} />
           </div>
 
+          {guess && <Suggestion guess={guess} t={t} onAccept={() => acceptGuess(guess)} />}
           <Messages t={t} locale={locale} problem={problem} notice={notice} result={result} tree={!!tree} lines={outputInfo.lines} onShowLine={showLine} />
 
           <OptionsBar t={t} definition={definition} options={{ variant, indent, sortKeys }} isFormatting={isFormatting} pinned={snapshots.length}

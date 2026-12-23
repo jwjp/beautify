@@ -15,7 +15,8 @@ English is the default interface language. Switch to 한국어 from the header. 
 - Read JSONC, JSON Lines, SCSS, Less, and eight database-specific SQL dialects.
 - Minify JSON, sort its keys, or convert JSON to YAML or CSV and YAML to JSON.
 - Explore JSON in a tree: search keys and values, then copy the path or value of any item.
-- Pin results side by side and see their differences, optionally ignoring JSON key order.
+- Get a hint when the pasted text looks like another format.
+- Pin results or the raw input side by side and see the changed words, optionally ignoring JSON key order.
 - Jump from an error to the line that caused it.
 - Open files up to 10 MB by picker or drag and drop, including EUC-KR and other legacy encodings.
 - Work offline after the first visit, or install it as an app.

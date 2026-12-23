@@ -386,3 +386,44 @@
     min-height: 158px;
   }
 }
+
+.diff-cell mark {
+  border-radius: 3px;
+  color: inherit;
+}
+.diff-cell.removed mark {
+  background: #8c3a48;
+}
+.diff-cell.added mark {
+  background: #1f7a50;
+}
+.hint-banner {
+  margin-top: 12px;
+  border: 1px solid #356a64;
+  border-radius: 8px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #142d32;
+  color: #a9e6db;
+  font-size: 12px;
+}
+.hint-banner svg {
+  flex: none;
+}
+.hint-banner button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  border: 1px solid #47857d;
+  border-radius: 6px;
+  padding: 5px 11px;
+  background: none;
+  color: #c9f7ee;
+  font-weight: 700;
+}
+.hint-banner button:hover {
+  background: #1f4448;
+}

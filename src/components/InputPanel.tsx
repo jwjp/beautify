@@ -1,18 +1,18 @@
-import { FileInput, RotateCcw, Upload, X } from 'lucide-react';
+import { FileInput, Pin, RotateCcw, Upload, X } from 'lucide-react';
 import { useMemo, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { encodings, type Encoding } from '../encoding';
 import { acceptedFiles } from '../formats';
 import type { Translations } from '../i18n';
 import { countLines, formatBytes } from '../text';
 
-export function InputPanel({ t, source, sample, encoding, isDragging, inputRef, onChange, onReplace, onOpen, onEncoding, onKeyDown }: {
+export function InputPanel({ t, source, sample, encoding, isDragging, inputRef, onChange, onReplace, onOpen, onEncoding, onKeyDown, onPin }: {
   t: Translations; source: string; sample: string; isDragging: boolean; inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Set while the text is an unchanged file, which can be read again in another encoding. */
   encoding: Encoding | undefined;
   onChange: (value: string) => void;
   /** Replaces everything in a way that can be undone. */
   onReplace: (value: string) => void;
-  onOpen: (file?: File) => void; onEncoding: (encoding: Encoding) => void; onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+  onOpen: (file?: File) => void; onEncoding: (encoding: Encoding) => void; onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void; onPin: () => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const sourceInfo = useMemo(() => ({ lines: countLines(source), size: formatBytes(source) }), [source]);
@@ -21,6 +21,7 @@ export function InputPanel({ t, source, sample, encoding, isDragging, inputRef, 
       <div className="editor-header">
         <div className="editor-heading"><span className="editor-icon input-icon"><FileInput size={18} /></span><div><h3 id="input-heading">{t.input}</h3><p>{t.inputSub}</p></div></div>
         <div className="header-actions">
+          <button className="icon-text-button compare-add-button" onClick={onPin} disabled={!source.trim()} title={t.pinInput} aria-label={t.pinInput}><Pin size={16} /><span>{t.pinInput}</span></button>
           <button className="icon-text-button" onClick={() => onReplace(sample)} title={t.sample} aria-label={t.sample}><RotateCcw size={16} /><span>{t.sample}</span></button>
           <button className="icon-button" onClick={() => onReplace('')} aria-label={t.clear} title={t.clear}><X size={17} /></button>
         </div>

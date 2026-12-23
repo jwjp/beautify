@@ -1,10 +1,23 @@
-import { CircleAlert, LocateFixed, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CircleAlert, Lightbulb, LocateFixed, TriangleAlert } from 'lucide-react';
+import type { Guess } from '../detect';
+import { getFormat } from '../formats';
 import type { FormatResult } from '../formatter';
 import type { Locale, TranslationKey, Translations } from '../i18n';
 import { MAX_ROWS } from '../text';
 import { canHighlight } from './CodeView';
 
 export type Problem = { key: TranslationKey } | { message: string; line?: number; column?: number };
+
+export function Suggestion({ guess, t, onAccept }: { guess: Guess; t: Translations; onAccept: () => void }) {
+  const { name, variants } = getFormat(guess.format);
+  const label = variants?.find((item) => item.id === guess.variant)?.name ?? name;
+  return (
+    <div className="hint-banner" role="status"><Lightbulb size={17} />
+      <span>{t.looksLike} <strong>{label}</strong></span>
+      <button onClick={onAccept}>{t.useFormat}<ArrowRight size={14} /></button>
+    </div>
+  );
+}
 
 /** Errors and warnings below the editors. */
 export function Messages({ t, locale, problem, notice, result, tree, lines, onShowLine }: {
