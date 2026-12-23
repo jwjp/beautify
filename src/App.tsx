@@ -10,7 +10,7 @@ import { base, PageLink } from './components/PageLink';
 import { suggestFormat, type Guess } from './detect';
 import { decodeBytes, detectEncoding, type Encoding } from './encoding';
 import type { InputError } from './errors';
-import { defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize, type OutputFormat } from './formats';
+import { defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize, type KeywordCase, type LineWidth, type OutputFormat } from './formats';
 import type { FormatResult } from './formatter';
 import { translations, type Locale, type TranslationKey } from './i18n';
 import { parseJson, printJson } from './json';
@@ -43,6 +43,8 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const [variants, setVariants] = useState<Partial<Record<FormatId, string>>>({});
   const [indent, setIndent] = useState<IndentSize>(2);
   const [sortKeys, setSortKeys] = useState(false);
+  const [width, setWidth] = useState<LineWidth>(80);
+  const [keywordCase, setKeywordCase] = useState<KeywordCase>('upper');
   const [wrap, setWrap] = useState(false);
   const [view, setView] = useState<View>('code');
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -143,7 +145,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
       setProblem({ key: 'empty' });
       return;
     }
-    const options = { variant, indent, sortKeys, ...changes };
+    const options = { variant, indent, sortKeys, width, keywordCase, ...changes };
     // Sorting is not offered for JSONC because comments could not follow their keys.
     if (options.variant === 'jsonc') options.sortKeys = false;
     setLastAction(action);
@@ -166,6 +168,8 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     if (changes.variant !== undefined) setVariants((current) => ({ ...current, [format]: changes.variant }));
     if (changes.indent !== undefined) setIndent(changes.indent);
     if (changes.sortKeys !== undefined) setSortKeys(changes.sortKeys);
+    if (changes.width !== undefined) setWidth(changes.width);
+    if (changes.keywordCase !== undefined) setKeywordCase(changes.keywordCase);
     if (result || problem || isFormatting) void run(lastAction, changes);
   }
 
@@ -308,13 +312,13 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
           {guess && <Suggestion guess={guess} t={t} onAccept={() => acceptGuess(guess)} />}
           <Messages t={t} locale={locale} problem={problem} notice={notice} result={result} tree={!!tree} lines={outputInfo.lines} onShowLine={showLine} />
 
-          <OptionsBar t={t} definition={definition} options={{ variant, indent, sortKeys }} isFormatting={isFormatting} pinned={snapshots.length}
+          <OptionsBar t={t} definition={definition} options={{ variant, indent, sortKeys, width, keywordCase }} isFormatting={isFormatting} pinned={snapshots.length}
             onOption={changeOption} onRun={(action) => void run(action)} onCancel={cancel}
             onShowPinned={() => compareRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
           <p className="file-hint">{t.fileHint} {Object.keys(definition.files).map((extension) => `.${extension}`).join(', ')}</p>
         </section>
 
-        <Compare snapshots={snapshots} setSnapshots={setSnapshots} wrap={wrap} t={t} sectionRef={compareRef} />
+        <Compare snapshots={snapshots} setSnapshots={setSnapshots} wrap={wrap} t={t} locale={locale} sectionRef={compareRef} />
 
         <section className="guide-section" aria-labelledby="guide-heading">
           <h2 id="guide-heading">{guide.title}</h2>

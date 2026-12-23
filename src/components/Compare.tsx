@@ -1,7 +1,7 @@
 import { Check, CircleAlert, Clipboard, Diff, Link2, Pin, Trash2 } from 'lucide-react';
 import { useRef, useState, type Dispatch, type Ref, type SetStateAction, type UIEvent } from 'react';
 import { formatLabel, type OutputFormat } from '../formats';
-import type { Translations } from '../i18n';
+import type { Locale, Translations } from '../i18n';
 import { countLines, formatBytes } from '../text';
 import { CodeView } from './CodeView';
 import { DiffView } from './DiffView';
@@ -9,8 +9,8 @@ import { useCopy } from './useCopy';
 
 export type Snapshot = { id: number; name: string; defaultName: string; format: OutputFormat; value: string; lines?: boolean };
 
-export function Compare({ snapshots, setSnapshots, wrap, t, sectionRef }: {
-  snapshots: Snapshot[]; setSnapshots: Dispatch<SetStateAction<Snapshot[]>>; wrap: boolean; t: Translations; sectionRef: Ref<HTMLElement>;
+export function Compare({ snapshots, setSnapshots, wrap, t, locale, sectionRef }: {
+  snapshots: Snapshot[]; setSnapshots: Dispatch<SetStateAction<Snapshot[]>>; wrap: boolean; t: Translations; locale: Locale; sectionRef: Ref<HTMLElement>;
 }) {
   const [syncScroll, setSyncScroll] = useState(true);
   const [showDiff, setShowDiff] = useState(false);
@@ -66,7 +66,7 @@ export function Compare({ snapshots, setSnapshots, wrap, t, sectionRef }: {
           {picker(t.changed, right.id, setRightId)}
           {bothJson && <label className="check"><input type="checkbox" checked={ignoreKeyOrder} onChange={(event) => setIgnoreKeyOrder(event.target.checked)} />{t.ignoreKeyOrder}</label>}
         </div>
-        <DiffView left={left} right={right} ignoreKeyOrder={bothJson && ignoreKeyOrder} t={t} />
+        <DiffView left={left} right={right} ignoreKeyOrder={bothJson && ignoreKeyOrder} t={t} locale={locale} />
       </div>}
 
       {snapshots.length === 0 ? (

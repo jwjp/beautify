@@ -150,6 +150,62 @@ test('finds differences and can ignore key order', async ({ page }) => {
   await expect(page.locator('.diff-bar')).toContainText('No differences');
 });
 
+test('applies tabs, line width and keyword case', async ({ page }) => {
+  await page.goto('javascript/');
+  await input(page).fill(`call(${Array(9).fill('argument').join(', ')});`);
+  await run(page);
+  await expect(output(page).locator('.code-line')).toHaveCount(11);
+  await page.getByLabel('Indent').selectOption('tab');
+  await expect(output(page).locator('.code-line').nth(1).locator('code')).toHaveText('\targument,');
+  await page.getByLabel('Line width').selectOption('120');
+  await expect(output(page).locator('.code-line')).toHaveCount(1);
+  await page.goto('sql/');
+  await run(page);
+  await expect(output(page)).toContainText('SELECT');
+  await page.getByLabel('Keywords').selectOption('lower');
+  await expect(output(page)).toContainText('select');
+});
+
+test('finds text in a long result', async ({ page }) => {
+  await page.goto('json/');
+  await setLarge(page, JSON.stringify(Array.from({ length: 5000 }, (_, i) => `item ${i}`)));
+  await run(page);
+  const find = page.getByLabel('Find in result');
+  await find.fill('ITEM 4321');
+  await expect(output(page).locator('.code-line.found')).toContainText('"item 4321"');
+  await expect(output(page).locator('.code-line.found')).toBeInViewport();
+  await find.fill('item 499');
+  await expect(page.locator('.code-find [role=status]')).toHaveText('1/11');
+  await find.press('Shift+Enter');
+  await expect(output(page).locator('.code-line.found')).toContainText('"item 4999"');
+  // A match far to the right of a single long line is scrolled into view as well.
+  await page.getByRole('button', { name: 'Minify' }).click();
+  await expect(output(page).locator('.code-line')).toHaveCount(1);
+  await expect.poll(() => output(page).locator('.code-output').evaluate((element) => element.scrollLeft)).toBeGreaterThan(1000);
+});
+
+test('moves through the JSON tree with the keyboard', async ({ page }) => {
+  await page.goto('json/');
+  await page.getByRole('button', { name: 'Tree', exact: true }).click();
+  await page.locator('.tree-scroll').focus();
+  const path = page.locator('.tree-selection code');
+  for (const [key, expected] of [
+    ['ArrowDown', '$'], ['ArrowDown', '$.project'], ['End', '$.contributors[1].role'], ['ArrowLeft', '$.contributors[1]'], ['ArrowLeft', '$.contributors[1]'],
+    ['ArrowDown', '$.contributors[1]'], ['ArrowRight', '$.contributors[1]'], ['ArrowRight', '$.contributors[1].name'], ['Home', '$'],
+  ]) {
+    await page.keyboard.press(key);
+    await expect(path).toHaveText(expected);
+  }
+  await expect(page.locator('.tree-row.selected .tree-label')).toBeFocused();
+});
+
+test('explains errors in Korean', async ({ page }) => {
+  await page.goto('ko/json/');
+  await page.getByRole('textbox', { name: '입력' }).fill('{"a":1,}');
+  await page.getByRole('button', { name: '보기 좋게 정리' }).click();
+  await expect(page.getByRole('alert')).toContainText('마지막 항목 뒤에는 쉼표를 쓸 수 없습니다');
+});
+
 test('suggests the format of pasted text and formats it', async ({ page }) => {
   await page.goto('json/');
   await expect(page.locator('.hint-banner')).toHaveCount(0);

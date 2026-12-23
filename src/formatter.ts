@@ -1,7 +1,7 @@
 import type { Options, Plugin } from 'prettier';
 import type { SqlLanguage } from 'sql-formatter';
 import { InputError, positionAt, toInputError } from './errors';
-import type { Action, FormatId, IndentSize, OutputFormat } from './formats';
+import { getFormat, type Action, type FormatId, type IndentSize, type KeywordCase, type LineWidth, type OutputFormat } from './formats';
 import { parseJson, parseJsonLines, printJson, type Finding } from './json';
 import { printXml } from './xml';
 
@@ -12,6 +12,10 @@ export type FormatRequest = {
   indent: IndentSize;
   sortKeys: boolean;
   action: Action;
+  /** Used by formats with `hasWidth`, and by JSONC. */
+  width?: LineWidth;
+  /** SQL only. */
+  keywordCase?: KeywordCase;
 };
 
 export type FormatResult = {
@@ -34,16 +38,18 @@ const pluginLoaders = {
 };
 type PluginName = keyof typeof pluginLoaders;
 
-async function prettify(source: string, parser: string, names: PluginName[], indent: number, options: Options = {}): Promise<string> {
+const tabs = (indent: IndentSize) => (indent === 'tab' ? { useTabs: true, tabWidth: 4 } : { tabWidth: indent });
+
+async function prettify(source: string, parser: string, names: PluginName[], { indent, width = 80 }: FormatRequest, options: Options = {}): Promise<string> {
   const [prettier, ...plugins] = await Promise.all([
     import('prettier/standalone'),
     ...names.map((name) => pluginLoaders[name]() as Promise<unknown>),
   ]);
-  const result = await prettier.format(source, { tabWidth: indent, printWidth: 80, parser, plugins: plugins as Plugin[], ...options });
+  const result = await prettier.format(source, { ...tabs(indent), printWidth: width, parser, plugins: plugins as Plugin[], ...options });
   return result.trimEnd();
 }
 
-async function formatXml(source: string, indent: number): Promise<string> {
+async function formatXml(source: string, indent: IndentSize): Promise<string> {
   const { XMLValidator } = await import('fast-xml-parser');
   const validation = XMLValidator.validate(source);
   if (validation !== true) throw new InputError(validation.err.msg, validation.err.line, validation.err.col);
@@ -61,7 +67,8 @@ const sqlPlaceholders = [
   { regex: String.raw`[#$]\{[^{}\n]+\}` },
 ];
 
-async function formatSqlSource(source: string, language: string, indent: number): Promise<string> {
+async function formatSqlSource({ source, variant, indent, keywordCase = 'upper' }: FormatRequest): Promise<string> {
+  const language = variant || 'sql';
   // DELIMITER belongs to the mysql command line client. Formatting would split "//" and break the script.
   const delimiter = /^[ \t]*DELIMITER[ \t]+[^\s\w'"(),=]+[ \t]*$/im.exec(source);
   if (delimiter && ['sql', 'mysql', 'mariadb'].includes(language)) {
@@ -69,10 +76,11 @@ async function formatSqlSource(source: string, language: string, indent: number)
     throw new InputError('DELIMITER is a command of the mysql client, not SQL. Format the statements without it', line, 1);
   }
   const { format } = await import('sql-formatter');
-  return format(source, { language: language as SqlLanguage, tabWidth: indent, keywordCase: 'upper', paramTypes: { custom: sqlPlaceholders } });
+  return format(source, { language: language as SqlLanguage, ...tabs(indent), keywordCase, paramTypes: { custom: sqlPlaceholders } });
 }
 
-async function runJson({ source, variant, indent, sortKeys, action }: FormatRequest): Promise<FormatResult> {
+async function runJson(request: FormatRequest): Promise<FormatResult> {
+  const { source, variant, indent, sortKeys, action } = request;
   const lines = variant === 'jsonl';
   const { root, duplicates } = lines ? parseJsonLines(source) : parseJson(source, { relaxed: variant === 'jsonc' });
   const json = (output: string, extension = 'json'): FormatResult => ({ output, format: 'json', extension, duplicates });
@@ -83,7 +91,7 @@ async function runJson({ source, variant, indent, sortKeys, action }: FormatRequ
         : json(printJson(root, { indent: 0, sortKeys }));
     case 'to-yaml': {
       const { jsonToYaml } = await import('./convert');
-      return { output: jsonToYaml(root, indent), format: 'yaml', duplicates };
+      return { output: jsonToYaml(root, indent === 'tab' ? 2 : indent), format: 'yaml', duplicates };
     }
     case 'to-csv': {
       const { jsonToCsv } = await import('./convert');
@@ -92,7 +100,7 @@ async function runJson({ source, variant, indent, sortKeys, action }: FormatRequ
     default:
       // Prettier keeps the comments. JSON Lines becomes a regular JSON array, which stays valid when indented.
       // Not every JSONC reader accepts trailing commas, so none are added.
-      if (variant === 'jsonc') return json(await prettify(source, 'jsonc', ['babel', 'estree'], indent, { trailingComma: 'none' }), 'jsonc');
+      if (variant === 'jsonc') return json(await prettify(source, 'jsonc', ['babel', 'estree'], request, { trailingComma: 'none' }), 'jsonc');
       return json(printJson(root, { indent, sortKeys }));
   }
 }
@@ -108,21 +116,22 @@ async function run(request: FormatRequest): Promise<FormatResult> {
   const done = (output: string, extension?: string): FormatResult => ({ output, format, extension, duplicates: [] });
   switch (format) {
     case 'xml': return done(await formatXml(source, indent));
-    case 'yaml': return done(await prettify(source, 'yaml', ['yaml'], indent));
-    case 'html': return done(await prettify(source, 'html', ['html', 'postcss', 'babel', 'estree'], indent));
-    case 'css': return done(await prettify(source, variant || 'css', ['postcss'], indent), variant || 'css');
-    case 'javascript': return done(await prettify(source, 'babel', ['babel', 'estree'], indent));
-    case 'typescript': return done(await prettify(source, 'babel-ts', ['babel', 'estree'], indent));
-    case 'markdown': return done(await prettify(source, 'markdown', ['markdown', 'html', 'postcss', 'babel', 'estree', 'yaml'], indent));
-    case 'sql': return done(await formatSqlSource(source, variant || 'sql', indent));
+    case 'yaml': return done(await prettify(source, 'yaml', ['yaml'], request));
+    case 'html': return done(await prettify(source, 'html', ['html', 'postcss', 'babel', 'estree'], request));
+    case 'css': return done(await prettify(source, variant || 'css', ['postcss'], request), variant || 'css');
+    case 'javascript': return done(await prettify(source, 'babel', ['babel', 'estree'], request));
+    case 'typescript': return done(await prettify(source, 'babel-ts', ['babel', 'estree'], request));
+    case 'markdown': return done(await prettify(source, 'markdown', ['markdown', 'html', 'postcss', 'babel', 'estree', 'yaml'], request));
+    case 'sql': return done(await formatSqlSource(request));
   }
 }
 
 export async function formatSource(request: FormatRequest): Promise<FormatResult> {
   const source = request.source.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
+  const indent = request.indent === 'tab' && request.action === 'format' && getFormat(request.format).spacesOnly ? 2 : request.indent;
   if (!source.trim()) return { output: '', format: request.format, duplicates: [] };
   try {
-    return await run({ ...request, source });
+    return await run({ ...request, source, indent });
   } catch (error) {
     throw toInputError(error);
   }

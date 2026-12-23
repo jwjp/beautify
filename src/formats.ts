@@ -2,7 +2,11 @@
 
 export type FormatId = 'json' | 'yaml' | 'xml' | 'html' | 'css' | 'javascript' | 'typescript' | 'sql' | 'markdown';
 export type OutputFormat = FormatId | 'csv';
-export type IndentSize = 2 | 4;
+export type IndentSize = 2 | 4 | 'tab';
+export const lineWidths = [80, 100, 120] as const;
+export type LineWidth = (typeof lineWidths)[number];
+export const keywordCases = ['upper', 'lower', 'preserve'] as const;
+export type KeywordCase = (typeof keywordCases)[number];
 export type Action = 'format' | 'minify' | 'to-yaml' | 'to-csv' | 'to-json';
 
 type Variant = { id: string; name: string };
@@ -19,6 +23,10 @@ export type FormatDefinition = {
   /** Actions offered next to the main Beautify button. */
   actions: readonly Action[];
   sample: string;
+  /** Tabs are not allowed in YAML indentation and change the meaning of some Markdown. */
+  spacesOnly?: boolean;
+  /** The engine wraps long lines at a chosen width. */
+  hasWidth?: boolean;
 };
 
 export const formats: readonly FormatDefinition[] = [
@@ -30,7 +38,7 @@ export const formats: readonly FormatDefinition[] = [
     sample: '{"project":"beautify","version":"1.0.0","openSource":true,"features":["format","inspect","copy"],"settings":{"theme":"dark","indent":2},"contributors":[{"name":"Alex","role":"maintainer"},{"name":"Sam","role":"developer"}]}',
   },
   {
-    id: 'yaml', name: 'YAML', extension: 'yaml', highlight: 'yaml', files: { yaml: null, yml: null },
+    id: 'yaml', name: 'YAML', extension: 'yaml', highlight: 'yaml', spacesOnly: true, hasWidth: true, files: { yaml: null, yml: null },
     actions: ['to-json'],
     sample: 'project: beautify\nversion: 1.0.0\nfeatures: [format, inspect, copy]\nsettings: { theme: dark, indent: 2 }\ncontributors:\n  - { name: Alex, role: maintainer }',
   },
@@ -40,21 +48,21 @@ export const formats: readonly FormatDefinition[] = [
     sample: '<project name="beautify"><version>1.0.0</version><features><feature>format</feature><feature>inspect</feature><feature>copy</feature></features></project>',
   },
   {
-    id: 'html', name: 'HTML', extension: 'html', highlight: 'xml', files: { html: null, htm: null }, actions: [],
+    id: 'html', name: 'HTML', extension: 'html', highlight: 'xml', hasWidth: true, files: { html: null, htm: null }, actions: [],
     sample: '<!doctype html><html lang="en"><head><title>Beautify</title><style>h1{color:#40d6bc}</style></head><body><main><h1>Make data make sense</h1><p>Beautiful formatting, right in your browser.</p></main></body></html>',
   },
   {
-    id: 'css', name: 'CSS', extension: 'css', highlight: 'css', files: { css: 'css', scss: 'scss', less: 'less' },
+    id: 'css', name: 'CSS', extension: 'css', highlight: 'css', hasWidth: true, files: { css: 'css', scss: 'scss', less: 'less' },
     variants: [{ id: 'css', name: 'CSS' }, { id: 'scss', name: 'SCSS' }, { id: 'less', name: 'Less' }], actions: [],
     sample: '.card{display:flex;align-items:center;gap:1rem;padding:1.5rem;background:#fff;border-radius:12px}.card:hover{transform:translateY(-2px)}',
   },
   {
-    id: 'javascript', name: 'JavaScript', extension: 'js', highlight: 'javascript',
+    id: 'javascript', name: 'JavaScript', extension: 'js', highlight: 'javascript', hasWidth: true,
     files: { js: null, jsx: null, mjs: null, cjs: null }, actions: [],
     sample: 'const contributors=[{name:"Alex",role:"maintainer"},{name:"Sam",role:"developer"}];function greet(name){return `Hello, ${name}!`};contributors.forEach(person=>console.log(greet(person.name)));',
   },
   {
-    id: 'typescript', name: 'TypeScript', extension: 'ts', highlight: 'typescript',
+    id: 'typescript', name: 'TypeScript', extension: 'ts', highlight: 'typescript', hasWidth: true,
     files: { ts: null, tsx: null, mts: null, cts: null }, actions: [],
     sample: 'interface Contributor{name:string;role:"maintainer"|"developer"}const contributors:Contributor[]=[{name:"Alex",role:"maintainer"}];export function greet({name}:Contributor):string{return `Hello, ${name}!`}',
   },
@@ -69,7 +77,7 @@ export const formats: readonly FormatDefinition[] = [
     sample: 'select p.name,p.version,count(f.id) as feature_count from projects p left join features f on f.project_id=p.id where p.open_source=true group by p.id,p.name,p.version order by feature_count desc;',
   },
   {
-    id: 'markdown', name: 'Markdown', extension: 'md', highlight: 'markdown', files: { md: null, markdown: null }, actions: [],
+    id: 'markdown', name: 'Markdown', extension: 'md', highlight: 'markdown', spacesOnly: true, files: { md: null, markdown: null }, actions: [],
     sample: '# Beautify\nA small tool for **readable code**.\n\n- Format JSON, YAML, and more\n- Inspect nested data\n- Keep your content in your browser\n\nVisit [GitHub](https://github.com).',
   },
 ];

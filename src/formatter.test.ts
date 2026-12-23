@@ -4,7 +4,9 @@ import { defaultVariant, downloadName, formatFromFilename, formats, getFormat, t
 import { formatSource, type FormatRequest } from './formatter';
 import { highlightLines } from './highlight';
 import { jsonPath, parseJson, printJson } from './json';
+import { localizeError } from './errorMessages';
 import { diffTexts } from './lineDiff';
+import { findMatches } from './text';
 
 const run = (source: string, format: FormatId, options: Partial<FormatRequest> = {}) =>
   formatSource({ source, format, variant: defaultVariant(format), indent: 2, sortKeys: false, action: 'format', ...options });
@@ -214,5 +216,48 @@ describe('helpers', () => {
     expect(diffTexts({ value: '{"a":1.0}' }, { value: '{"a":1}' }, true).changes).toBe(1);
     const lines = { value: '{"a":1,"b":2}\n{"c":3}', lines: true };
     expect(diffTexts(lines, { value: '{"b":2,"a":1}\n{"c":3}', lines: true }, true).changes).toBe(0);
+  });
+});
+
+describe('options', () => {
+  it('indents with tabs where the format allows it', async () => {
+    expect(await text('{"a":[1]}', 'json', { indent: 'tab' })).toBe('{\n\t"a": [\n\t\t1\n\t]\n}');
+    expect(await text('<a><b/></a>', 'xml', { indent: 'tab' })).toBe('<a>\n\t<b/>\n</a>');
+    expect(await text('if(a){b()}', 'javascript', { indent: 'tab' })).toContain('\n\tb();');
+    expect(await text('select a from b', 'sql', { indent: 'tab' })).toBe('SELECT\n\ta\nFROM\n\tb');
+    expect(await text('a:\n    b: 1', 'yaml', { indent: 'tab' })).toBe('a:\n  b: 1');
+    expect(await text('{"a":{"b":1}}', 'json', { indent: 'tab', action: 'to-yaml' })).toBe('a:\n  b: 1');
+    expect(await text('a: [1]', 'yaml', { indent: 'tab', action: 'to-json' })).toContain('\n\t"a"');
+  });
+
+  it('wraps at the chosen width and keeps the chosen keyword case', async () => {
+    const call = `call(${Array(9).fill('argument').join(', ')});`;
+    expect(await text(call, 'javascript', { width: 80 })).toContain('\n');
+    expect(await text(call, 'javascript', { width: 120 })).toBe(call);
+    expect(await text('Select 1', 'sql', { keywordCase: 'lower' })).toBe('select\n  1');
+    expect(await text('Select 1', 'sql', { keywordCase: 'preserve' })).toBe('Select\n  1');
+  });
+});
+
+describe('Korean error messages', () => {
+  it.each([
+    ['{"a":}', 'json', {}], ['{"a":1,}', 'json', {}], ['{"a"', 'json', {}], ['[1 2]', 'json', {}], ['{a:1}', 'json', {}], ['1 2', 'json', {}],
+    ['"a', 'json', {}], ['"\t"', 'json', {}], ['"\\x"', 'json', {}], ['"\\u12"', 'json', {}], ['['.repeat(3000), 'json', {}], ['/* x', 'json', { variant: 'jsonc' }],
+    ['{"a":1,"a":2}', 'json', { action: 'to-yaml' }], ['{"a.b":1,"a":{"b":2}}', 'json', { action: 'to-csv' }],
+    ['a: .inf', 'yaml', { action: 'to-json' }], ['a: &a [*a]', 'yaml', { action: 'to-json' }], ['? [a]\n: 1', 'yaml', { action: 'to-json' }],
+    ['a: !!binary aGk=', 'yaml', { action: 'to-json' }], ['<<: 1', 'yaml', { action: 'to-json' }], ['a: 1\na: 2', 'yaml', { action: 'to-json' }],
+    ['<a><b></a>', 'xml', {}], ['<a/><b/>', 'xml', {}], ['select (', 'sql', {}], ['select [a]]', 'sql', {}], ['DELIMITER //', 'sql', {}], ['const a=;', 'javascript', {}],
+  ] as [string, FormatId, Partial<FormatRequest>][])('translates the error for %j', async (source, format, options) => {
+    const { message } = await run(source, format, options).then(() => { throw new TypeError('expected an error'); }, (error: Error) => error);
+    expect(localizeError(message, 'en')).toBe(message);
+    expect(localizeError(message, 'ko'), message).toMatch(/[가-힣]/);
+  });
+});
+
+describe('search', () => {
+  it('finds every match with its position', () => {
+    expect(findMatches('Ab\n\nxab ab', 'AB')).toEqual([{ line: 0, column: 0, length: 2 }, { line: 2, column: 1, length: 2 }, { line: 2, column: 4, length: 2 }]);
+    expect(findMatches('abc', '')).toEqual([]);
+    expect(findMatches('a\n'.repeat(20_000), 'a')).toHaveLength(10_000);
   });
 });

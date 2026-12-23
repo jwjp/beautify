@@ -2,7 +2,8 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { diffWordsWithSpace } from 'diff';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Translations } from '../i18n';
+import { localizeError } from '../errorMessages';
+import type { Locale, Translations } from '../i18n';
 import type { DiffResult, DiffSide } from '../lineDiff';
 import { CancelledError, runDiff } from '../tasks';
 import { MAX_ROWS } from '../text';
@@ -22,7 +23,7 @@ function markWords(left: string, right: string, side: 0 | 1) {
     .map((part, index) => (part.added || part.removed ? <mark key={index}>{part.value}</mark> : part.value));
 }
 
-export function DiffView({ left, right, ignoreKeyOrder, t }: { left: DiffSide; right: DiffSide; ignoreKeyOrder: boolean; t: Translations }) {
+export function DiffView({ left, right, ignoreKeyOrder, t, locale }: { left: DiffSide; right: DiffSide; ignoreKeyOrder: boolean; t: Translations; locale: Locale }) {
   const [result, setResult] = useState<DiffResult | null>(null);
   const [error, setError] = useState('');
   const [current, setCurrent] = useState(-1);
@@ -55,7 +56,7 @@ export function DiffView({ left, right, ignoreKeyOrder, t }: { left: DiffSide; r
     virtualizer.scrollToIndex(starts[next], { align: 'center' });
   }
 
-  if (error) return <div className="error-banner" role="alert">{error}</div>;
+  if (error) return <div className="error-banner" role="alert">{localizeError(error, locale)}</div>;
   return (
     <div className="diff-card">
       <div className="diff-bar">

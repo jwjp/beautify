@@ -17,6 +17,7 @@ English is the default interface language. Switch to 한국어 from the header. 
 - Explore JSON in a tree: search keys and values, then copy the path or value of any item.
 - Get a hint when the pasted text looks like another format.
 - Pin results or the raw input side by side and see the changed words, optionally ignoring JSON key order.
+- Indent with spaces or tabs, choose the line width and the case of SQL keywords, and search long results.
 - Jump from an error to the line that caused it.
 - Open files up to 10 MB by picker or drag and drop, including EUC-KR and other legacy encodings.
 - Work offline after the first visit, or install it as an app.

@@ -7,4 +7,4 @@ Thanks for helping make Beautify better. Bug reports, ideas, translations, and p
 3. Run `npm install`, `npm test`, `npm run build`, and `npm run test:e2e` before opening a pull request.
 4. In the pull request, describe the behavior change and add screenshots for interface changes.
 
-Please keep English and Korean UI strings in sync in `src/i18n.ts`. Page copy for each format lives in `src/pages.ts`. Formats, file extensions, and dialects are registered in `src/formats.ts`, and formatter behavior lives in `src/formatter.ts`; add a focused test when changing parsing or output behavior.
+Please keep English and Korean UI strings in sync in `src/i18n.ts`, and add the Korean text of new error messages to `src/errorMessages.ts`. Page copy for each format lives in `src/pages.ts`. Formats, file extensions, and dialects are registered in `src/formats.ts`, and formatter behavior lives in `src/formatter.ts`; add a focused test when changing parsing or output behavior.
