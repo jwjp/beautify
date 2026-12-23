@@ -150,6 +150,29 @@ test('finds differences and can ignore key order', async ({ page }) => {
   await expect(page.locator('.diff-bar')).toContainText('No differences');
 });
 
+test('suggests the format of pasted text and formats it', async ({ page }) => {
+  await page.goto('json/');
+  await expect(page.locator('.hint-banner')).toHaveCount(0);
+  await input(page).fill('name: demo\nitems: [1,   2]');
+  await expect(page.locator('.hint-banner')).toContainText('This looks like YAML');
+  await page.getByRole('button', { name: 'Switch and format' }).click();
+  await expect(page).toHaveURL(/\/yaml\/$/);
+  await expect(output(page)).toContainText('items: [1, 2]');
+  await expect(page.locator('.hint-banner')).toHaveCount(0);
+});
+
+test('compares the raw input with the result and marks changed words', async ({ page }) => {
+  await page.goto('json/');
+  for (const text of ['{\n  "name": "old value"\n}', '{\n  "name": "new value"\n}']) {
+    await input(page).fill(text);
+    await page.getByRole('button', { name: 'Pin input' }).click();
+  }
+  await expect(page.getByLabel('Rename result').first()).toHaveValue('JSON input 1');
+  await page.getByRole('button', { name: 'Differences' }).click();
+  await expect(page.locator('.diff-cell.removed mark')).toHaveText('old');
+  await expect(page.locator('.diff-cell.added mark')).toHaveText('new');
+});
+
 test('ignores key order in minified JSON Lines', async ({ page }) => {
   await page.goto('json/');
   await page.getByLabel('Type').selectOption('jsonl');
