@@ -126,6 +126,7 @@ describe('other formats', () => {
   it('does not alter whitespace in mixed XML content', async () => {
     expect(await text('<r><p>Hello <b>big</b> world</p><v> 1 </v></r>', 'xml')).toBe('<r>\n  <p>Hello <b>big</b> world</p>\n  <v> 1 </v>\n</r>');
     await expect(run('<a>\n<b></a>', 'xml')).rejects.toMatchObject({ line: 2 });
+    await expect(run('<a/>\n<b/>', 'xml')).rejects.toMatchObject({ line: 2, column: 1 });
   });
 
   it.each([
