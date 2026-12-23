@@ -64,6 +64,11 @@ export function printXml(text: string, indent: number): string {
       pos = endOf('>', pos);
       if (parents.length > 1) parents.pop()!.end = pos;
     } else {
+      // The validator accepts several root elements, but a well-formed document has one.
+      if (parent === root && root.children.some((child) => child.type === 'element')) {
+        const { line, column } = positionAt(text, pos);
+        throw new InputError('Found multiple root nodes', line, column);
+      }
       const node = add('element', endOfMarkup());
       if (text[node.end - 2] !== '/') parents.push(node);
     }
