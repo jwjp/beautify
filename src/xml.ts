@@ -3,6 +3,7 @@
  * directly contains text, CDATA or nothing but whitespace is copied exactly as written, and so are attribute values.
  */
 import { InputError, positionAt } from './errors';
+import { indentUnit } from './text';
 
 type XmlNode = {
   type: 'element' | 'text' | 'cdata' | 'other';
@@ -16,7 +17,8 @@ type XmlNode = {
 /** Removes extra whitespace between attributes; quoted values are kept. */
 const tidyTag = (tag: string) => tag.replace(/"[^"]*"|'[^']*'|\s+/g, (part) => (/^\s/.test(part) ? ' ' : part)).replace(/ (?=\/?>$)/, '');
 
-export function printXml(text: string, indent: number): string {
+export function printXml(text: string, indent: number | 'tab'): string {
+  const unit = indentUnit(indent);
   let pos = 0;
 
   function endOf(terminator: string, from: number): number {
@@ -90,7 +92,7 @@ export function printXml(text: string, indent: number): string {
     const step = steps.pop()!;
     if (typeof step === 'string') { lines.push(step); continue; }
     const { node, depth } = step;
-    const pad = ' '.repeat(indent * depth);
+    const pad = unit.repeat(depth);
     if (node.type !== 'element') { lines.push(pad + text.slice(node.start, node.end)); continue; }
     const tag = tidyTag(text.slice(node.start, node.open));
     if (node.children.length === 0 || keepsSpace(node)) {

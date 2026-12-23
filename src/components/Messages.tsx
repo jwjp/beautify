@@ -1,5 +1,6 @@
 import { ArrowRight, CircleAlert, Lightbulb, LocateFixed, TriangleAlert } from 'lucide-react';
 import type { Guess } from '../detect';
+import { localizeError } from '../errorMessages';
 import { getFormat } from '../formats';
 import type { FormatResult } from '../formatter';
 import type { Locale, TranslationKey, Translations } from '../i18n';
@@ -30,7 +31,7 @@ export function Messages({ t, locale, problem, notice, result, tree, lines, onSh
     <>
     {problem && <div className="error-banner" role="alert"><CircleAlert size={17} />
       {'key' in problem ? <span>{t[problem.key]}</span> : <>
-        <span>{problem.line !== undefined && <strong>{lineLabel(problem.line)}{problem.column !== undefined && columnLabel(problem.column)}: </strong>}{problem.message}</span>
+        <span>{problem.line !== undefined && <strong>{lineLabel(problem.line)}{problem.column !== undefined && columnLabel(problem.column)}: </strong>}{localizeError(problem.message, locale)}</span>
         {problem.line !== undefined && <button onClick={() => onShowLine(problem.line!)}><LocateFixed size={14} />{t.goToLine}</button>}
       </>}
     </div>}

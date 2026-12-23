@@ -40,6 +40,10 @@ for (const route of routes) {
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:title" content="${escape(title)}" />`,
     `<meta property="og:description" content="${escape(description)}" />`,
+    `<meta property="og:image" content="${site}og-image.png" />`,
+    '<meta property="og:image:width" content="1200" />',
+    '<meta property="og:image:height" content="630" />',
+    '<meta name="twitter:card" content="summary_large_image" />',
   ].join('\n    ');
   let html = replaceOnce(template, '<html lang="en">', `<html lang="${route.locale}">`);
   html = replaceOnce(html, '<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
@@ -58,7 +62,7 @@ writeFileSync(join(dist, 'sitemap.xml'), [
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => relative(dist, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
-  .filter((file) => file !== 'sw.js' && file !== 'sitemap.xml')
+  .filter((file) => !['sw.js', 'sitemap.xml', 'og-image.png'].includes(file))
   .sort();
 const version = createHash('sha256');
 for (const file of files) version.update(file).update(readFileSync(join(dist, file)));

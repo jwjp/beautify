@@ -4,6 +4,7 @@
  * Parsing and printing are iterative, so deeply nested input does not overflow the stack.
  */
 import { InputError, positionAt } from './errors';
+import { indentUnit } from './text';
 
 export type JsonNode = {
   type: 'object' | 'array' | 'string' | 'number' | 'boolean' | 'null';
@@ -167,11 +168,12 @@ function sortedChildren(node: JsonNode): JsonNode[] {
 }
 
 /** An indent of 0 prints everything on one line. */
-export function printJson(root: JsonNode, { indent = 2, sortKeys = false } = {}): string {
+export function printJson(root: JsonNode, { indent = 2, sortKeys = false }: { indent?: number | 'tab'; sortKeys?: boolean } = {}): string {
   const parts: string[] = [];
+  const unit = indentUnit(indent);
   const colon = indent ? ': ' : ':';
   const breaks: string[] = [];
-  const lineBreak = (depth: number) => (indent ? (breaks[depth] ??= `\n${' '.repeat(indent * depth)}`) : '');
+  const lineBreak = (depth: number) => (indent ? (breaks[depth] ??= `\n${unit.repeat(depth)}`) : '');
   const stack: { children: JsonNode[]; next: number; close: string }[] = [];
 
   const print = (node: JsonNode) => {

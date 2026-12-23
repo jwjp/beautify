@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Clipboard, Search } from 'lucide-react';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Translations } from '../i18n';
 import { decodeString, jsonPath, printJson, type JsonNode } from '../json';
 import { MAX_ROWS } from '../text';
@@ -71,7 +71,7 @@ export function JsonTree({ root, t, onCopyError }: { root: JsonNode; t: Translat
   useEffect(() => {
     if (!target) return;
     const index = rows.findIndex((row) => row.node === target && !row.closing);
-    if (index >= 0 && index < MAX_ROWS) virtualizer.scrollToIndex(index, { align: 'center' });
+    if (index >= 0 && index < MAX_ROWS) virtualizer.scrollToIndex(index, { align: focusNext.current ? 'auto' : 'center' });
     setTarget(null);
   }, [target, rows, virtualizer]);
 
@@ -109,6 +109,34 @@ export function JsonTree({ root, t, onCopyError }: { root: JsonNode; t: Translat
     });
   }
 
+  const focusNext = useRef<JsonNode | null>(null);
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const at = rows.findIndex((row) => row.node === selected && !row.closing);
+    const node = at < 0 ? null : rows[at].node;
+    const nearest = (from: number, by: number) => {
+      let index = from;
+      while (rows[index]?.closing) index += by;
+      return rows[index]?.node;
+    };
+    const open = node && isBranch(node) && node.children.length > 0 && !collapsed.has(node);
+    let next: JsonNode | null | undefined;
+    switch (event.key) {
+      case 'ArrowDown': next = nearest(at + 1, 1); break;
+      case 'ArrowUp': next = at < 0 ? rows[0].node : nearest(at - 1, -1); break;
+      case 'Home': next = rows[0].node; break;
+      case 'End': next = nearest(rows.length - 1, -1); break;
+      case 'ArrowRight': if (open) next = node.children[0]; else if (node && collapsed.has(node)) { toggle(node); next = node; } break;
+      case 'ArrowLeft': if (open) { toggle(node); next = node; } else next = node?.parent; break;
+      default: return;
+    }
+    event.preventDefault();
+    if (!next) return;
+    focusNext.current = next;
+    setSelected(next);
+    setTarget(next);
+  }
+
   function collapseAll() {
     const all = new Set<JsonNode>();
     walk(root, (node) => { if (node.children.length) all.add(node); });
@@ -138,7 +166,7 @@ export function JsonTree({ root, t, onCopyError }: { root: JsonNode; t: Translat
         <button onClick={() => setCollapsed(new Set())}>{t.expandAll}</button>
         <button onClick={collapseAll}>{t.collapseAll}</button>
       </div>
-      <div className="tree-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={t.tree}>
+      <div className="tree-scroll" ref={scrollRef} tabIndex={0} role="region" aria-label={t.tree} onKeyDown={onKeyDown}>
         <div className="tree-rows" style={{ height: virtualizer.getTotalSize() }}>
           {virtualizer.getVirtualItems().map((item) => {
             const { node, depth, closing } = rows[item.index];
@@ -153,7 +181,7 @@ export function JsonTree({ root, t, onCopyError }: { root: JsonNode; t: Translat
                 {branch
                   ? <button className="tree-toggle" onClick={() => toggle(node)} aria-expanded={!closed} aria-label={`${closed ? t.expand : t.collapse} ${label ?? '$'}`}>{closed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}</button>
                   : <span className="tree-spacer" />}
-                <button className="tree-label" onClick={() => setSelected(node)} aria-pressed={selected === node}>
+                <button className="tree-label" ref={(element) => { if (element && focusNext.current === node) { focusNext.current = null; element.focus({ preventScroll: true }); } }} onClick={() => setSelected(node)} aria-pressed={selected === node}>
                   {label !== null && <><span className="tree-key">{shorten(label)}</span><span className="tree-colon">:</span></>}
                   {branch
                     ? <><span className="tree-bracket">{start}{closed ? `…${end}` : ''}</span><span className="tree-preview">{node.children.length} {node.type === 'array' ? t.items : t.keys}</span></>

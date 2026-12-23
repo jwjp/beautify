@@ -78,30 +78,30 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
   javascript: {
     en: {
       text: 'Format JavaScript and JSX with Prettier, the formatter many projects already use.',
-      notes: ['Reads modern syntax, modules and JSX.', 'Syntax errors show the exact line and column.', 'Uses Prettier defaults with an 80-character line width.'],
+      notes: ['Reads modern syntax, modules and JSX.', 'Syntax errors show the exact line and column.', 'Uses Prettier defaults; choose a line width of 80, 100 or 120 characters.'],
     },
     ko: {
       text: '많은 프로젝트가 사용하는 Prettier로 JavaScript와 JSX를 정리합니다.',
-      notes: ['최신 문법, 모듈, JSX를 읽습니다.', '문법 오류의 정확한 줄과 열을 보여줍니다.', '한 줄 80자 기준의 Prettier 기본값을 사용합니다.'],
+      notes: ['최신 문법, 모듈, JSX를 읽습니다.', '문법 오류의 정확한 줄과 열을 보여줍니다.', 'Prettier 기본값을 사용하며 줄 너비를 80·100·120자 중에서 고를 수 있습니다.'],
     },
   },
   typescript: {
     en: {
       text: 'Format TypeScript and TSX with Prettier, including types, interfaces, generics and decorators.',
-      notes: ['Opens .ts, .tsx, .mts and .cts files.', 'Checks syntax only; it does not run the type checker.', 'Uses Prettier defaults with an 80-character line width.'],
+      notes: ['Opens .ts, .tsx, .mts and .cts files.', 'Checks syntax only; it does not run the type checker.', 'Uses Prettier defaults; choose a line width of 80, 100 or 120 characters.'],
     },
     ko: {
       text: '타입, 인터페이스, 제네릭, 데코레이터를 포함한 TypeScript와 TSX를 Prettier로 정리합니다.',
-      notes: ['.ts, .tsx, .mts, .cts 파일을 엽니다.', '문법만 확인하며 타입 검사는 하지 않습니다.', '한 줄 80자 기준의 Prettier 기본값을 사용합니다.'],
+      notes: ['.ts, .tsx, .mts, .cts 파일을 엽니다.', '문법만 확인하며 타입 검사는 하지 않습니다.', 'Prettier 기본값을 사용하며 줄 너비를 80·100·120자 중에서 고를 수 있습니다.'],
     },
   },
   sql: {
     en: {
-      text: 'Turn long queries into readable SQL with uppercase keywords. Choose your database so that its own syntax is understood.',
+      text: 'Turn long queries into readable SQL, with keywords in the case you prefer. Choose your database so that its own syntax is understood.',
       notes: ['Dialects: PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, BigQuery and Snowflake.', 'If a query fails, check that the selected dialect matches your database.', 'Queries are never run, so a formatted query is not proof that it works.'],
     },
     ko: {
-      text: '긴 쿼리를 키워드 대문자와 함께 읽기 쉬운 SQL로 바꿉니다. 사용하는 데이터베이스를 고르면 고유 문법도 처리합니다.',
+      text: '긴 쿼리를 읽기 쉬운 SQL로 바꾸고 키워드 대소문자를 맞춥니다. 사용하는 데이터베이스를 고르면 고유 문법도 처리합니다.',
       notes: ['PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, BigQuery, Snowflake 방언을 지원합니다.', '오류가 나면 선택한 방언이 데이터베이스와 맞는지 확인하세요.', '쿼리를 실행하지 않으므로 실제로 동작하는지는 보장하지 않습니다.'],
     },
   },
