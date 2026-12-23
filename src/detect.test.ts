@@ -28,7 +28,8 @@ describe('format detection', () => {
     expect(detectFormat(text)).toEqual({ format, variant });
   });
 
-  it.each(['', 'hello world', 'Dear team,\nplease select a date from the list.', '12345', 'Note: call me', '{ not json }', 'a,b,c\n1,2,3', 'https://example.com/a?b=c'])('stays silent for %j', (text) => {
+  it.each(['', 'hello world', 'Dear team,\nplease select a date from the list.', '12345', 'Note: call me', '{ not json }', 'a,b,c\n1,2,3', 'https://example.com/a?b=c',
+    'class A {\n  int x;\n}', 'func main() {\n  x := 1\n}', 'package main\n\nfunc main() {}', '#include <a.h>\nint main() { return 0; }', 'def f():\n  pass', '- one\n- two: x'])('stays silent for %j', (text) => {
     expect(detectFormat(text)).toBeNull();
   });
 
@@ -39,6 +40,12 @@ describe('format detection', () => {
     expect(suggestFormat('<a><b/></a>', 'html', '')).toBeNull();
     expect(suggestFormat('{"a":1}\n{"a":2}', 'json', 'json')).toEqual({ format: 'json', variant: 'jsonl' });
     expect(suggestFormat('a: 1\nb: 2', 'json', 'json')).toEqual({ format: 'yaml', variant: null });
+  });
+
+  it('does not mistake JSON Lines for JSON', () => {
+    const lines = '{"a":1,"b":"some text"}\n';
+    for (const text of ['{"a":1}', lines.repeat(3), lines.repeat(9000), '{"a":1}\n{"a":}']) expect(suggestFormat(text, 'json', 'jsonl')).toBeNull();
+    expect(suggestFormat('{\n  "a": 1\n}', 'json', 'jsonl')).toEqual({ format: 'json', variant: 'json' });
   });
 
   it('answers quickly for long input', () => {
