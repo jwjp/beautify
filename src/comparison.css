@@ -427,3 +427,54 @@
 .hint-banner button:hover {
   background: var(--accent-hover);
 }
+
+.csv-scroll {
+  height: 100%;
+  overflow: auto;
+}
+.csv-table {
+  position: relative;
+  min-width: 100%;
+  font:
+    12px/28px ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
+  color: var(--text);
+}
+.csv-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 28px;
+  border-bottom: 1px solid var(--line);
+}
+.csv-row > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 27px;
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.csv-row > .missing {
+  background: var(--danger-soft);
+}
+.csv-header {
+  position: sticky;
+  z-index: 2;
+  background: var(--control);
+  color: var(--text-strong);
+  font-weight: 700;
+}
+.csv-row > .csv-number {
+  position: sticky;
+  z-index: 1;
+  display: inline-block;
+  color: var(--text-muted);
+  background: var(--control);
+  text-align: right;
+}

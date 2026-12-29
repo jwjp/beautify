@@ -11,8 +11,8 @@
 - JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown, CSV 정리
 - 긴 숫자, `1.0`, 키 순서, 중복 키까지 JSON 값을 원문 그대로 유지 (중복 키는 경고 표시)
 - JSONC, JSON Lines, SCSS, Less와 데이터베이스별 SQL 방언 8가지 지원
-- JSON·XML 압축, JSON 키 정렬, JSON → YAML·CSV, YAML → JSON, CSV → JSON·Markdown 표 변환
-- 값의 개수가 다른 CSV 행 찾기
+- JSON·XML 압축, JSON 키 정렬, JSON → YAML·CSV·TypeScript 타입, YAML → JSON, CSV → JSON·Markdown 표 변환
+- CSV를 표로 보고 값의 개수가 다른 행 찾기
 - JSON 트리에서 키와 값을 검색하고 항목의 경로나 값을 복사
 - 붙여 넣은 내용이 다른 형식으로 보이면 알맞은 형식 추천
 - 결과나 입력 원문을 나란히 고정하고 바뀐 단어까지 확인, JSON 키 순서 무시 가능

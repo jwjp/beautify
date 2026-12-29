@@ -6,7 +6,7 @@ import { localizeError } from '../errorMessages';
 import type { Locale, Translations } from '../i18n';
 import type { DiffResult, DiffSide } from '../lineDiff';
 import { CancelledError, runDiff } from '../tasks';
-import { MAX_ROWS } from '../text';
+import { counted, MAX_ROWS } from '../text';
 
 const signs = { same: ['', ''], changed: ['−', '+'], removed: ['−', ''], added: ['', '+'] } as const;
 
@@ -60,7 +60,7 @@ export function DiffView({ left, right, ignoreKeyOrder, t, locale }: { left: Dif
   return (
     <div className="diff-card">
       <div className="diff-bar">
-        <span role="status">{!result ? t.comparing : starts.length ? `${current >= 0 ? `${current + 1}/` : ''}${starts.length} ${t.changes}` : t.noChanges}</span>
+        <span role="status">{!result ? t.comparing : starts.length ? `${current >= 0 ? `${current + 1}/` : ''}${counted(starts.length, t.changes)}` : t.noChanges}</span>
         <button onClick={() => go(-1)} disabled={!starts.length} aria-label={t.previous} title={t.previous}><ArrowUp size={15} /></button>
         <button onClick={() => go(1)} disabled={!starts.length} aria-label={t.next} title={t.next}><ArrowDown size={15} /></button>
       </div>

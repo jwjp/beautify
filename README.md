@@ -13,8 +13,8 @@ English is the default interface language. Switch to 한국어 from the header. 
 - Format JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown, and CSV.
 - Keep JSON values exactly as written: long numbers, `1.0`, key order, and duplicate keys (with a warning).
 - Read JSONC, JSON Lines, SCSS, Less, and eight database-specific SQL dialects.
-- Minify JSON and XML, sort JSON keys, and convert JSON to YAML or CSV, YAML to JSON, and CSV to JSON or a Markdown table.
-- Find CSV rows with too many or too few values.
+- Minify JSON and XML, sort JSON keys, and convert JSON to YAML, CSV or TypeScript types, YAML to JSON, and CSV to JSON or a Markdown table.
+- View CSV as a table and find rows with too many or too few values.
 - Explore JSON in a tree: search keys and values, then copy the path or value of any item.
 - Get a hint when the pasted text looks like another format.
 - Pin results or the raw input side by side and see the changed words, optionally ignoring JSON key order.

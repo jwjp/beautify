@@ -7,6 +7,7 @@ import { Messages, Suggestion, type Problem } from './components/Messages';
 import { OptionsBar, type Options } from './components/OptionsBar';
 import { OutputPanel, type View } from './components/OutputPanel';
 import { base, PageLink } from './components/PageLink';
+import { parseCsv } from './csv';
 import { suggestFormat, type Guess } from './detect';
 import { decodeBytes, detectEncoding, type Encoding } from './encoding';
 import type { InputError } from './errors';
@@ -70,11 +71,12 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const outputInfo = useMemo(() => ({ lines: countLines(output), size: formatBytes(output) }), [output]);
   const guide = getGuide(format, locale);
   // Minified JSON Lines is the one JSON result that is not a single document.
-  const hasTree = result?.format === 'json' && result.extension !== 'jsonl';
+  const structure = result?.format === 'json' && result.extension !== 'jsonl' ? 'tree' : result?.format === 'csv' ? 'table' : null;
   const tree = useMemo(() => {
-    if (view !== 'tree' || !hasTree) return null;
+    if (view !== 'structure' || structure !== 'tree') return null;
     try { return parseJson(output, { relaxed: true }).root; } catch { return null; }
-  }, [view, hasTree, output]);
+  }, [view, structure, output]);
+  const table = useMemo(() => (view === 'structure' && structure === 'table' ? parseCsv(output) : null), [view, structure, output]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -331,12 +333,12 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
               onChange={updateSource} onReplace={replaceInput} onOpen={(opened) => void openFile(opened)} onEncoding={changeEncoding} onKeyDown={onKeyDown}
               onPin={() => addToCompare(`${definition.name} ${t.inputLabel}`, source.replace(/\r\n?/g, '\n'), format, variant === 'jsonl')} />
             <OutputPanel t={t} format={format} result={result} outputInfo={outputInfo} status={status} isFormatting={isFormatting}
-              hasTree={hasTree} tree={tree} wrap={wrap} saveAs={saveAs}
+              structure={structure} tree={tree} table={table} wrap={wrap} saveAs={saveAs}
               onView={setView} onWrap={setWrap} onPin={() => { if (result) addToCompare(getFormat(result.format).name, output, result.format, result.extension === 'jsonl'); }} onDownload={downloadOutput} onCopyError={onCopyError} />
           </div>
 
           {guess && <Suggestion guess={guess} t={t} onAccept={() => acceptGuess(guess)} />}
-          <Messages t={t} locale={locale} problem={problem} notice={notice} result={result} tree={!!tree} lines={outputInfo.lines} onShowLine={showLine} />
+          <Messages t={t} locale={locale} problem={problem} notice={notice} result={result} tree={!!(tree ?? table)} lines={outputInfo.lines} onShowLine={showLine} />
 
           <OptionsBar t={t} definition={definition} options={{ variant, indent, sortKeys, width, keywordCase }} isFormatting={isFormatting} pinned={snapshots.length}
             onOption={changeOption} onRun={(action) => void run(action)} onCancel={cancel}

@@ -8,7 +8,7 @@ type Delimiter = (typeof delimiters)[number];
 /** `quoted` cells are always text, even when they look like a number. */
 type Cell = { text: string; quoted: boolean };
 type Row = { cells: Cell[]; line: number };
-type Table = { header: Cell[]; rows: Row[]; delimiter: Delimiter; uneven: number[] };
+export type Table = { header: Cell[]; rows: Row[]; delimiter: Delimiter; uneven: number[] };
 
 /** The delimiter that appears most often in the first row, outside quotes. */
 function findDelimiter(text: string): Delimiter {
@@ -107,7 +107,7 @@ export function csvToJson({ header, rows }: Table): { root: JsonNode; duplicates
 }
 
 /** Korean, Chinese, Japanese and emoji take two columns in a fixed-width font. */
-const displayWidth = (text: string) => {
+export const displayWidth = (text: string) => {
   if (/^[\x20-\x7e]*$/.test(text)) return text.length;
   let width = 0;
   for (const char of text) width += /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6]|\p{Extended_Pictographic}/u.test(char) ? 2 : 1;

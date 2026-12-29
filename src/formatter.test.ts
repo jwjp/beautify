@@ -7,7 +7,7 @@ import { jsonPath, parseJson, printJson } from './json';
 import { localizeError } from './errorMessages';
 import { diffTexts } from './lineDiff';
 import { parsePreferences } from './preferences';
-import { findMatches } from './text';
+import { counted, findMatches } from './text';
 
 const run = (source: string, format: FormatId, options: Partial<FormatRequest> = {}) =>
   formatSource({ source, format, variant: defaultVariant(format), indent: 2, sortKeys: false, action: 'format', ...options });
@@ -121,6 +121,39 @@ describe('conversion', () => {
     expect(await text('[{"id":1.0,"u":{"n":"A, \\"B\\""}},{"id":2,"tags":[1,2],"x":null}]', 'json', { action: 'to-csv' }))
       .toBe('id,u.n,tags,x\n1.0,"A, ""B""",,\n2,,"[1,2]",');
     await expect(run('[{"a.b":1,"a":{"b":2}}]', 'json', { action: 'to-csv' })).rejects.toThrow('a.b');
+  });
+});
+
+describe('JSON to TypeScript', () => {
+  const types = (source: string, options: Partial<FormatRequest> = {}) => text(source, 'json', { action: 'to-typescript', ...options });
+
+  it('merges objects in arrays and names nested types', async () => {
+    expect(await types('{"id":1,"users":[{"name":"A","first-name":null},{"name":2,"tags":[]}],"o":{},"categories":[{"x":[[1,"a"]]}]}')).toBe(`export interface Root {
+  id: number;
+  users: User[];
+  o: Record<string, unknown>;
+  categories: Category[];
+}
+
+export interface User {
+  name: string | number;
+  "first-name"?: null;
+  tags?: unknown[];
+}
+
+export interface Category {
+  x: (string | number)[][];
+}`);
+  });
+
+  it('reuses equal types and keeps different ones apart', async () => {
+    expect(await types('{"a":{"p":{"x":1}},"b":{"p":{"x":"1"}},"c":{"p":{"x":2}}}')).toBe('export interface Root {\n  a: A;\n  b: B;\n  c: A;\n}\n\nexport interface A {\n  p: P;\n}\n\nexport interface P {\n  x: number;\n}\n\nexport interface B {\n  p: P2;\n}\n\nexport interface P2 {\n  x: string;\n}');
+  });
+
+  it('writes valid TypeScript for other roots and odd keys', async () => {
+    expect(await types('[{"a":1},{"a":null}]')).toBe('export type Root = RootItem[];\n\nexport interface RootItem {\n  a: number | null;\n}');
+    expect(await types('{"a":1}\n{"b":2}', { variant: 'jsonl' })).toContain('a?: number;');
+    for (const source of ['1', '[]', '{}', '{"":{"a":1},"1":{"b":1},"한글":{"c":1},"a b":{"d":1},"root":{"e":1},"__proto__":{"f":1}}']) await run(await types(source), 'typescript');
   });
 });
 
@@ -342,6 +375,10 @@ describe('Korean error messages', () => {
 });
 
 describe('search', () => {
+  it('uses the singular for one', () => {
+    expect([counted(1, 'lines'), counted(2, 'lines'), counted(1, '줄')]).toEqual(['1 line', '2 lines', '1 줄']);
+  });
+
   it('finds every match with its position', () => {
     expect(findMatches('Ab\n\nxab ab', 'AB')).toEqual([{ line: 0, column: 0, length: 2 }, { line: 2, column: 1, length: 2 }, { line: 2, column: 4, length: 2 }]);
     // The lower case form of this letter is longer than the letter.
