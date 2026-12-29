@@ -93,6 +93,29 @@ describe('conversion', () => {
     await expect(run('a: [1\nb: 2', 'yaml', { action: 'to-json' })).rejects.toMatchObject({ line: 2 });
   });
 
+  it('reads thousands of aliases quickly and uses the latest anchor of a name', async () => {
+    const start = performance.now();
+    const { output } = await run(`a: &a 1\n${Array.from({ length: 5000 }, (_, i) => `k${i}: *a`).join('\n')}`, 'yaml', { action: 'to-json' });
+    expect(JSON.parse(output).k4999).toBe(1);
+    expect(performance.now() - start).toBeLessThan(5000);
+    expect(JSON.parse(await text('a: &x 1\nb: *x\nc: &x 2\nd: *x', 'yaml', { action: 'to-json' }))).toEqual({ a: 1, b: 1, c: 2, d: 2 });
+  });
+
+  it('keeps every digit of YAML numbers and reads an empty document as null', async () => {
+    expect(await text('[.12345678901234567890, -.5, +12345678901234567890]', 'yaml', { action: 'to-json' }))
+      .toBe('[\n  0.12345678901234567890,\n  -0.5,\n  12345678901234567890\n]');
+    expect(await text('# nothing here', 'yaml', { action: 'to-json' })).toBe('null');
+  });
+
+  it('writes YAML that other readers accept', async () => {
+    const key = 'k'.repeat(1100);
+    const source = JSON.stringify({ [key]: { a: [1] }, l: [{ [key]: 1, b: 2 }], s: '\u0085\u2028\u007f' });
+    const yaml = await text(source, 'json', { action: 'to-yaml' });
+    expect(yaml).toContain(`? ${key}\n:\n  a:`);
+    expect(yaml).toContain('"\\u0085\\u2028\\u007f"');
+    expect(JSON.parse(await text(yaml, 'yaml', { action: 'to-json' }))).toEqual(JSON.parse(source));
+  });
+
   it('flattens JSON into CSV', async () => {
     expect(await text('[{"id":1.0,"u":{"n":"A, \\"B\\""}},{"id":2,"tags":[1,2],"x":null}]', 'json', { action: 'to-csv' }))
       .toBe('id,u.n,tags,x\n1.0,"A, ""B""",,\n2,,"[1,2]",');
@@ -155,6 +178,19 @@ describe('other formats', () => {
     expect(await flat('select * from t where a = #{id} and b = 1', 'postgresql')).toBe('SELECT * FROM t WHERE a = #{id} AND b = 1');
     expect(await flat('select a::int, b[1:2], $1, 10 % size from t', 'postgresql')).toBe('SELECT a::int, b[1:2], $1, 10 % size FROM t');
     expect(await flat('select a:b.c from t', 'snowflake')).toContain('a:b.c');
+  });
+
+  it('keeps Jinja templates in SQL', async () => {
+    // SQL Server reads {...} as a quoted name.
+    for (const { id } of getFormat('sql').variants!.filter((item) => item.id !== 'transactsql')) {
+      expect(await text("select * from {{ ref('x') }} where a = {{ b }}", 'sql', { variant: id })).toContain("{{ ref('x') }}");
+    }
+  });
+
+  it('refuses YAML templates that formatting would break', async () => {
+    await expect(run('a: 1\nkey: {{ .Values.x }}', 'yaml')).rejects.toMatchObject({ line: 2, column: 6 });
+    const safe = 'a: "{{ x }}"\nrun: |\n  echo {{ y }} # {{ z }}\nb: text {{ x }}';
+    expect(await text(safe, 'yaml')).toBe(safe);
   });
 
   it('refuses mysql client commands instead of breaking them', async () => {
@@ -246,6 +282,8 @@ describe('Korean error messages', () => {
     ['{"a":1,"a":2}', 'json', { action: 'to-yaml' }], ['{"a.b":1,"a":{"b":2}}', 'json', { action: 'to-csv' }],
     ['a: .inf', 'yaml', { action: 'to-json' }], ['a: &a [*a]', 'yaml', { action: 'to-json' }], ['? [a]\n: 1', 'yaml', { action: 'to-json' }],
     ['a: !!binary aGk=', 'yaml', { action: 'to-json' }], ['<<: 1', 'yaml', { action: 'to-json' }], ['a: 1\na: 2', 'yaml', { action: 'to-json' }],
+    ['a: {{ b }}', 'yaml', {}], ['<a b=1/>', 'xml', {}], ['<a b="1" b="2"/>', 'xml', {}], ['<a b="1"c="2"/>', 'xml', {}], ['<a b/>', 'xml', {}], ['</a>', 'xml', {}],
+    ['<a/> x', 'xml', {}], ['x', 'xml', {}], ['<!-- x -->', 'xml', {}], ['<a/><?xml version="1.0"?>', 'xml', {}], ['<div></b></div>', 'html', {}],
     ['<a><b></a>', 'xml', {}], ['<a/><b/>', 'xml', {}], ['select (', 'sql', {}], ['select [a]]', 'sql', {}], ['DELIMITER //', 'sql', {}], ['const a=;', 'javascript', {}],
   ] as [string, FormatId, Partial<FormatRequest>][])('translates the error for %j', async (source, format, options) => {
     const { message } = await run(source, format, options).then(() => { throw new TypeError('expected an error'); }, (error: Error) => error);
@@ -257,6 +295,9 @@ describe('Korean error messages', () => {
 describe('search', () => {
   it('finds every match with its position', () => {
     expect(findMatches('Ab\n\nxab ab', 'AB')).toEqual([{ line: 0, column: 0, length: 2 }, { line: 2, column: 1, length: 2 }, { line: 2, column: 4, length: 2 }]);
+    // The lower case form of this letter is longer than the letter.
+    expect(findMatches('İİ a.c abc', 'A.C')).toEqual([{ line: 0, column: 3, length: 3 }]);
+    expect(findMatches('a-b [x]/', '-B [X]/')).toHaveLength(1);
     expect(findMatches('abc', '')).toEqual([]);
     expect(findMatches('a\n'.repeat(20_000), 'a')).toHaveLength(10_000);
   });

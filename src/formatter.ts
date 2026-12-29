@@ -65,7 +65,22 @@ const sqlPlaceholders = [
   { regex: String.raw`%s\b` },
   { regex: '(?<![\\w:\\])"\'`]):[A-Za-z_]\\w*' },
   { regex: String.raw`[#$]\{[^{}\n]+\}` },
+  // Jinja, used by dbt and Airflow.
+  { regex: String.raw`\{\{[\s\S]*?\}\}` },
+  { regex: String.raw`\{%[\s\S]*?%\}` },
 ];
+
+/** Unquoted {{ x }} is a nested mapping in YAML, and printing it as "{ { x } }" would break Helm and Ansible templates. */
+async function formatYaml(request: FormatRequest): Promise<string> {
+  const output = await prettify(request.source, 'yaml', ['yaml'], request);
+  const count = (text: string) => text.split('{{').length;
+  if (count(output) < count(request.source)) {
+    const unquoted = /^[^#'"\n]*?(?=\{\{)/m.exec(request.source);
+    const { line, column } = positionAt(request.source, unquoted ? unquoted.index + unquoted[0].length : request.source.indexOf('{{'));
+    throw new InputError('Template code in {{ }} is not YAML and would be broken. Put it in quotes or format the rendered file', line, column);
+  }
+  return output;
+}
 
 async function formatSqlSource({ source, variant, indent, keywordCase = 'upper' }: FormatRequest): Promise<string> {
   const language = variant || 'sql';
@@ -116,7 +131,7 @@ async function run(request: FormatRequest): Promise<FormatResult> {
   const done = (output: string, extension?: string): FormatResult => ({ output, format, extension, duplicates: [] });
   switch (format) {
     case 'xml': return done(await formatXml(source, indent));
-    case 'yaml': return done(await prettify(source, 'yaml', ['yaml'], request));
+    case 'yaml': return done(await formatYaml(request));
     case 'html': return done(await prettify(source, 'html', ['html', 'postcss', 'babel', 'estree'], request));
     case 'css': return done(await prettify(source, variant || 'css', ['postcss'], request), variant || 'css');
     case 'javascript': return done(await prettify(source, 'babel', ['babel', 'estree'], request));

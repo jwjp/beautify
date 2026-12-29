@@ -30,6 +30,11 @@ export function printXml(text: string, indent: number | 'tab'): string {
     return at + terminator.length;
   }
 
+  function fail(message: string): never {
+    const { line, column } = positionAt(text, pos);
+    throw new InputError(message, line, column);
+  }
+
   /** Finds the end of a tag or a DOCTYPE, which can contain quoted ">" and an internal subset. */
   function endOfMarkup(): number {
     let depth = 0;
@@ -57,9 +62,13 @@ export function printXml(text: string, indent: number | 'tab'): string {
     };
     if (text[pos] !== '<') {
       const next = text.indexOf('<', pos);
-      add('text', next === -1 ? text.length : next);
+      const end = next === -1 ? text.length : next;
+      // The validator misses this and a late declaration after a root element without content.
+      if (parent === root && text.slice(pos, end).trim()) fail('Extra text at the end');
+      add('text', end);
     } else if (text.startsWith('<!--', pos)) add('other', endOf('-->', pos + 4));
     else if (text.startsWith('<![CDATA[', pos)) add('cdata', endOf(']]>', pos + 9));
+    else if (pos > 0 && /^<\?xml\s/.test(text.slice(pos, pos + 6))) fail('XML declaration allowed only at the start of the document');
     else if (text.startsWith('<?', pos)) add('other', endOf('?>', pos + 2));
     else if (text.startsWith('<!', pos)) add('other', endOfMarkup());
     else if (text[pos + 1] === '/') {
@@ -68,8 +77,7 @@ export function printXml(text: string, indent: number | 'tab'): string {
     } else {
       // The validator accepts several root elements, but a well-formed document has one.
       if (parent === root && root.children.some((child) => child.type === 'element')) {
-        const { line, column } = positionAt(text, pos);
-        throw new InputError('Found multiple root nodes', line, column);
+        fail('Found multiple root nodes');
       }
       const node = add('element', endOfMarkup());
       if (text[node.end - 2] !== '/') parents.push(node);

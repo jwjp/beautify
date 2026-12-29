@@ -1,16 +1,19 @@
-import { LineCounter, isAlias, isMap, isScalar, isSeq, parseAllDocuments, type Document, type Node } from 'yaml';
+import { LineCounter, isAlias, isMap, isScalar, isSeq, parseAllDocuments, visit, type Alias, type Document, type Node } from 'yaml';
 import { InputError } from './errors';
 import { decodeString, MAX_FINDINGS, printJson, type Finding, type JsonNode } from './json';
 
 const MAX_YAML_NODES = 1_000_000;
 const MAX_YAML_DEPTH = 1000;
+/** YAML readers reject a longer key unless it is marked with "?". */
+const MAX_YAML_KEY = 1024;
 const jsonNumber = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 const plainYaml = /^[\p{L}_](?:[\p{L}\p{N}_ ./-]*[\p{L}\p{N}_/-])?$/u;
 const reservedYaml = /^(?:true|false|null|yes|no|on|off|y|n)$/i;
 
 function yamlString(value: string): string {
-  // A JSON string literal is also a valid double-quoted YAML scalar.
-  return plainYaml.test(value) && !reservedYaml.test(value) ? value : JSON.stringify(value);
+  if (plainYaml.test(value) && !reservedYaml.test(value)) return value;
+  // A JSON string literal is also a valid double-quoted YAML scalar, but some readers take these characters for line breaks or reject them.
+  return JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029\ufeff]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 export function jsonToYaml(root: JsonNode, indent: number): string {
@@ -37,9 +40,14 @@ export function jsonToYaml(root: JsonNode, indent: number): string {
       const name = decodeString(child.key);
       if (names.has(name)) throw new InputError(`YAML does not allow the duplicate key ${JSON.stringify(name)}`);
       names.add(name);
-      if (value !== null) lines.push(`${start}${yamlString(name)}: ${value}`);
+      let head = start + yamlString(name);
+      if (head.length > MAX_YAML_KEY) {
+        lines.push(`${start}? ${yamlString(name)}`);
+        head = pad;
+      }
+      if (value !== null) lines.push(`${head}: ${value}`);
       else {
-        lines.push(`${start}${yamlString(name)}:`);
+        lines.push(`${head}:`);
         write(child, depth + 1, '');
       }
     });
@@ -48,6 +56,19 @@ export function jsonToYaml(root: JsonNode, indent: number): string {
   if (single !== null) return single;
   write(root, 0, '');
   return lines.join('\n');
+}
+
+/** Finds the target of every alias in one pass. `alias.resolve()` searches the whole document each time. */
+function aliasTargets(doc: Document): Map<Alias, Node> {
+  const anchors = new Map<string, Node>();
+  const targets = new Map<Alias, Node>();
+  visit(doc, (_, node) => {
+    if (isAlias(node)) {
+      const target = anchors.get(node.source);
+      if (target) targets.set(node, target);
+    } else if ((isScalar(node) || isMap(node) || isSeq(node)) && node.anchor) anchors.set(node.anchor, node);
+  });
+  return targets;
 }
 
 const scalar = (type: JsonNode['type'], raw: string): JsonNode => ({ type, raw, key: null, index: 0, parent: null, children: [] });
@@ -60,7 +81,8 @@ function attach(parent: JsonNode, child: JsonNode, key: string | null) {
 export function yamlToJson(source: string): { root: JsonNode; droppedTags: Finding[] } {
   const lineCounter = new LineCounter();
   const documents = parseAllDocuments(source, { intAsBigInt: true, lineCounter });
-  if (!Array.isArray(documents)) return { root: scalar('null', 'null'), droppedTags: [] };
+  // Nothing but comments.
+  if (!documents.length) return { root: scalar('null', 'null'), droppedTags: [] };
   let budget = MAX_YAML_NODES;
   const droppedTags: Finding[] = [];
 
@@ -78,23 +100,23 @@ export function yamlToJson(source: string): { root: JsonNode; droppedTags: Findi
     throw new InputError(message, position?.line, position?.col);
   }
 
-  const keyName = (doc: Document, key: unknown): string => {
-    const node = isAlias(key) ? key.resolve(doc) : key;
+  const keyName = (targets: Map<Alias, Node>, key: unknown): string => {
+    const node = isAlias(key) ? targets.get(key) : key;
     if (!isScalar(node)) fail('Only simple keys can be converted to JSON', key);
     return typeof node.value === 'string' ? node.value : node.source ?? String(node.value);
   };
 
-  const convert = (doc: Document, input: unknown, depth: number): JsonNode => {
+  const convert = (targets: Map<Alias, Node>, input: unknown, depth: number): JsonNode => {
     if (--budget < 0 || depth > MAX_YAML_DEPTH) fail('This document is too large or refers to itself', input);
-    const node = isAlias(input) ? input.resolve(doc) : input;
+    const node = isAlias(input) ? targets.get(input) : input;
     if (node) noteTag(node);
     if (isMap(node)) {
       const entries = new Map<string, JsonNode>();
       const merged = new Map<string, JsonNode>();
       for (const pair of node.items) {
-        const name = keyName(doc, pair.key);
+        const name = keyName(targets, pair.key);
         if (name === '<<' && isScalar(pair.key) && pair.key.type === 'PLAIN') {
-          const value = convert(doc, pair.value, depth + 1);
+          const value = convert(targets, pair.value, depth + 1);
           for (const item of value.type === 'array' ? value.children : [value]) {
             if (item.type !== 'object') fail('A merge key must refer to a mapping', pair.key);
             for (const child of item.children) {
@@ -102,7 +124,7 @@ export function yamlToJson(source: string): { root: JsonNode; droppedTags: Findi
               if (!merged.has(childName)) merged.set(childName, child);
             }
           }
-        } else entries.set(name, convert(doc, pair.value, depth + 1));
+        } else entries.set(name, convert(targets, pair.value, depth + 1));
       }
       const result = scalar('object', '');
       for (const [name, child] of merged) if (!entries.has(name)) attach(result, child, JSON.stringify(name));
@@ -111,14 +133,15 @@ export function yamlToJson(source: string): { root: JsonNode; droppedTags: Findi
     }
     if (isSeq(node)) {
       const result = scalar('array', '');
-      for (const item of node.items) attach(result, convert(doc, item, depth + 1), null);
+      for (const item of node.items) attach(result, convert(targets, item, depth + 1), null);
       return result;
     }
     const value = isScalar(node) ? node.value : null;
     if (value === null || value === undefined) return scalar('null', 'null');
     if (typeof value === 'boolean') return scalar('boolean', String(value));
     if (typeof value === 'number' || typeof value === 'bigint') {
-      const written = isScalar(node) ? node.source : undefined;
+      // YAML also allows +1 and .5; JSON needs 1 and 0.5.
+      const written = isScalar(node) ? node.source?.replace(/^\+/, '').replace(/^(-?)\./, '$10.') : undefined;
       if (written && jsonNumber.test(written)) return scalar('number', written);
       if (typeof value === 'number' && !Number.isFinite(value)) fail('JSON cannot represent infinity or NaN', node);
       return scalar('number', String(value));
@@ -133,7 +156,7 @@ export function yamlToJson(source: string): { root: JsonNode; droppedTags: Findi
       const message = error.message.split('\n')[0].replace(/ at line \d+, column \d+:?$/, '');
       throw new InputError(message, error.linePos?.[0].line, error.linePos?.[0].col);
     }
-    return convert(doc as Document, doc.contents, 0);
+    return convert(aliasTargets(doc as Document), doc.contents, 0);
   });
   if (results.length === 1) return { root: results[0], droppedTags };
   const all = scalar('array', '');
