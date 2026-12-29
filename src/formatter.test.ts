@@ -6,6 +6,7 @@ import { highlightLines } from './highlight';
 import { jsonPath, parseJson, printJson } from './json';
 import { localizeError } from './errorMessages';
 import { diffTexts } from './lineDiff';
+import { parsePreferences } from './preferences';
 import { findMatches } from './text';
 
 const run = (source: string, format: FormatId, options: Partial<FormatRequest> = {}) =>
@@ -123,7 +124,50 @@ describe('conversion', () => {
   });
 });
 
+describe('CSV', () => {
+  const csv = (source: string, options: Partial<FormatRequest> = {}) => text(source, 'csv', options);
+  const toJson = async (source: string) => JSON.parse(await csv(source, { action: 'to-json' }));
+
+  it('only removes quotes that say nothing', async () => {
+    expect(await csv('"a","b c", d\r\n"007","x, y","say ""hi"""\r\n\r\n"","true",')).toBe('a,b c," d"\n"007","x, y","say ""hi"""\n"","true",');
+    expect(await csv('a;b\n"1,5";"x;y"')).toBe('a;b\n1,5;"x;y"');
+    expect(await run('a\tb\n"1 2"\t3', 'csv')).toMatchObject({ output: 'a\tb\n1 2\t3', extension: 'tsv' });
+  });
+
+  it('keeps types and digits when converting to JSON', async () => {
+    const source = 'id,code,zip,ok,note,empty\n12345678901234567890,"42",007,true,"line 1\nline 2",';
+    expect((await csv(source, { action: 'to-json' })).replace(/\n */g, '')).toBe('[{"id": 12345678901234567890,"code": "42","zip": "007","ok": true,"note": "line 1\\nline 2","empty": null}]');
+    expect(await toJson('a,b')).toEqual([]);
+  });
+
+  it('reports uneven rows and repeated columns', async () => {
+    const result = await run('a,,a\n1,2\n"x\ny",2,3\n1,2,3,4', 'csv', { action: 'to-json' });
+    expect(result.unevenRows).toEqual([2, 5]);
+    expect(result.duplicates).toEqual([{ key: 'a', line: 1 }]);
+    expect(JSON.parse(result.output)[2]).toEqual({ a: 3, 'column 2': 2, 'column 4': 4 });
+  });
+
+  it('writes an aligned Markdown table', async () => {
+    expect(await csv('name,n\n한글,"a|b\nc"', { action: 'to-markdown' })).toBe('| name | n         |\n| ---- | --------- |\n| 한글 | a\\|b<br>c |');
+  });
+
+  it('reads what JSON to CSV writes', async () => {
+    const value = [{ id: 1.5, name: 'A, "B"', note: ' x\n' }, { id: null, name: '한글', note: null }];
+    expect(await toJson(await text(JSON.stringify(value), 'json', { action: 'to-csv' }))).toEqual(value);
+  });
+
+  it('reads a large file quickly', async () => {
+    const start = performance.now();
+    await csv('id,name,note\n' + '1,Kim,"a, b"\n'.repeat(100_000), { action: 'to-json' });
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+});
+
 describe('other formats', () => {
+  it('minifies XML without touching text', async () => {
+    expect(await text('<?xml version="1.0"?>\n<a>\n  <!-- c -->\n  <b x="1"\n y="2"> t </b>\n  <c/>\n</a>', 'xml', { action: 'minify' })).toBe('<?xml version="1.0"?><a><!-- c --><b x="1" y="2"> t </b><c/></a>');
+  });
+
   it.each(formats.map((item) => item.id))('formats the %s sample and is stable when repeated', async (format) => {
     const once = await text(getFormat(format).sample, format);
     expect(once).toContain('\n');
@@ -266,6 +310,11 @@ describe('options', () => {
     expect(await text('a: [1]', 'yaml', { indent: 'tab', action: 'to-json' })).toContain('\n\t"a"');
   });
 
+  it('ignores stored preferences it does not know', () => {
+    expect(parsePreferences('{"indent":"tab","width":81,"wrap":true,"sql":"nosql","toString":1}')).toEqual({ indent: 'tab', wrap: true });
+    for (const broken of [null, '', 'null', '[1]', '{']) expect(parsePreferences(broken)).toEqual({});
+  });
+
   it('wraps at the chosen width and keeps the chosen keyword case', async () => {
     const call = `call(${Array(9).fill('argument').join(', ')});`;
     expect(await text(call, 'javascript', { width: 80 })).toContain('\n');
@@ -282,7 +331,7 @@ describe('Korean error messages', () => {
     ['{"a":1,"a":2}', 'json', { action: 'to-yaml' }], ['{"a.b":1,"a":{"b":2}}', 'json', { action: 'to-csv' }],
     ['a: .inf', 'yaml', { action: 'to-json' }], ['a: &a [*a]', 'yaml', { action: 'to-json' }], ['? [a]\n: 1', 'yaml', { action: 'to-json' }],
     ['a: !!binary aGk=', 'yaml', { action: 'to-json' }], ['<<: 1', 'yaml', { action: 'to-json' }], ['a: 1\na: 2', 'yaml', { action: 'to-json' }],
-    ['a: {{ b }}', 'yaml', {}], ['<a b=1/>', 'xml', {}], ['<a b="1" b="2"/>', 'xml', {}], ['<a b="1"c="2"/>', 'xml', {}], ['<a b/>', 'xml', {}], ['</a>', 'xml', {}],
+    ['a,"b', 'csv', {}], ['"a"b,c', 'csv', {}], ['a: {{ b }}', 'yaml', {}], ['<a b=1/>', 'xml', {}], ['<a b="1" b="2"/>', 'xml', {}], ['<a b="1"c="2"/>', 'xml', {}], ['<a b/>', 'xml', {}], ['</a>', 'xml', {}],
     ['<a/> x', 'xml', {}], ['x', 'xml', {}], ['<!-- x -->', 'xml', {}], ['<a/><?xml version="1.0"?>', 'xml', {}], ['<div></b></div>', 'html', {}],
     ['<a><b></a>', 'xml', {}], ['<a/><b/>', 'xml', {}], ['select (', 'sql', {}], ['select [a]]', 'sql', {}], ['DELIMITER //', 'sql', {}], ['const a=;', 'javascript', {}],
   ] as [string, FormatId, Partial<FormatRequest>][])('translates the error for %j', async (source, format, options) => {

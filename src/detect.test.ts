@@ -23,12 +23,21 @@ describe('format detection', () => {
     ['@c: red;\n.a { color: @c; }', 'css', 'less'],
     ['@media print { .a { color: red } }', 'css', 'css'],
     ["import x from 'y';\nx();", 'javascript', null],
+    ['query A($x: ID!) { user(id: $x) { name } }', 'graphql', null],
+    ['{"a":1}\n', 'json', 'json'],
+    ['"""A user"""\ntype User implements Node @key(fields: "id") {\n  id: ID!\n}', 'graphql', null],
+    ['# note\nfragment F on User { id }', 'graphql', null],
+    ['interface A {\n  b: Date;\n}', 'typescript', null],
+    ['type A = {\n  b: Date\n}', 'typescript', null],
+    ['a,b,c\n1,2,3', 'csv', null],
+    ['id\tname\r\n1\t"x\ty"\r\n', 'csv', null],
+    [`id;name;note\n${'1;Kim;ok\n'.repeat(2000)}`, 'csv', null],
     ['// a\nexport function f(a: string): void {}', 'typescript', null],
   ])('reads %j', (text, format, variant) => {
     expect(detectFormat(text)).toEqual({ format, variant });
   });
 
-  it.each(['', 'hello world', 'Dear team,\nplease select a date from the list.', '12345', 'Note: call me', '{ not json }', 'a,b,c\n1,2,3', 'https://example.com/a?b=c',
+  it.each(['', 'hello world', 'Dear team,\nplease select a date from the list.', '12345', 'Note: call me', '{ not json }', 'a,b,c', 'a,b,c\n1,2', 'Hello, Kim, Lee\nthanks, bye, me', 'type Foo struct {\n  A Bar\n}', 'https://example.com/a?b=c',
     'class A {\n  int x;\n}', 'func main() {\n  x := 1\n}', 'package main\n\nfunc main() {}', '#include <a.h>\nint main() { return 0; }', 'def f():\n  pass', '- one\n- two: x'])('stays silent for %j', (text) => {
     expect(detectFormat(text)).toBeNull();
   });
@@ -50,7 +59,7 @@ describe('format detection', () => {
 
   it('answers quickly for long input', () => {
     const start = performance.now();
-    for (const unit of ['a ', '<a ', 'select ', '.a{', '/*', '-- x\n', '$a:b;', 'a: b\n', '"', '[a](', 'export type X<']) detectFormat(unit.repeat(200_000));
+    for (const unit of ['a ', '<a ', 'select ', '.a{', '/*', '-- x\n', '$a:b;', 'a: b\n', '"', '[a](', 'export type X<', 'type a ', 'query a(', 'a,', 'a,b,c\n']) detectFormat(unit.repeat(200_000));
     expect(performance.now() - start).toBeLessThan(2000);
   });
 });

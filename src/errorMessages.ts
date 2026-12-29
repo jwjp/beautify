@@ -24,6 +24,8 @@ const rules: [RegExp, (...groups: string[]) => string][] = [
   [/^This YAML type cannot be converted to JSON$/, () => 'JSON으로 변환할 수 없는 YAML 형식입니다'],
   [/^Two values would share the CSV column (.+)$/, (column) => `두 값이 같은 CSV 열을 쓰게 됩니다: ${column}`],
   [/^Template code in/, () => '{{ }} 안의 템플릿 코드는 YAML이 아니어서 정리하면 깨집니다. 따옴표로 묶거나 템플릿을 적용한 결과를 정리하세요'],
+  [/^This quoted value is not closed/, () => '큰따옴표로 시작한 값이 닫히지 않았습니다'],
+  [/^Only a delimiter can follow a closing quote/, () => '닫는 큰따옴표 뒤에는 구분자만 올 수 있습니다. 값 안의 큰따옴표는 두 번 쓰세요'],
   [/^DELIMITER is a command/, () => 'DELIMITER는 SQL이 아니라 mysql 클라이언트 명령입니다. 이 줄을 빼고 정리하세요'],
   [/^Parse error: Unexpected (".*)$/, (found) => `SQL을 읽을 수 없습니다. 예상하지 못한 부분: ${found}`],
   [/^Parse error at token: «EOF»/, () => 'SQL이 중간에 끝났습니다. 닫지 않은 괄호나 따옴표가 있는지 확인하세요'],

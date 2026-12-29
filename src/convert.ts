@@ -1,12 +1,11 @@
 import { LineCounter, isAlias, isMap, isScalar, isSeq, parseAllDocuments, visit, type Alias, type Document, type Node } from 'yaml';
 import { InputError } from './errors';
-import { decodeString, MAX_FINDINGS, printJson, type Finding, type JsonNode } from './json';
+import { decodeString, jsonNumber, MAX_FINDINGS, scalar, type Finding, type JsonNode } from './json';
 
 const MAX_YAML_NODES = 1_000_000;
 const MAX_YAML_DEPTH = 1000;
 /** YAML readers reject a longer key unless it is marked with "?". */
 const MAX_YAML_KEY = 1024;
-const jsonNumber = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 const plainYaml = /^[\p{L}_](?:[\p{L}\p{N}_ ./-]*[\p{L}\p{N}_/-])?$/u;
 const reservedYaml = /^(?:true|false|null|yes|no|on|off|y|n)$/i;
 
@@ -70,8 +69,6 @@ function aliasTargets(doc: Document): Map<Alias, Node> {
   });
   return targets;
 }
-
-const scalar = (type: JsonNode['type'], raw: string): JsonNode => ({ type, raw, key: null, index: 0, parent: null, children: [] });
 
 /** Copies only the top node so that a value reused through an alias can have several parents. */
 function attach(parent: JsonNode, child: JsonNode, key: string | null) {
@@ -162,38 +159,4 @@ export function yamlToJson(source: string): { root: JsonNode; droppedTags: Findi
   const all = scalar('array', '');
   for (const item of results) attach(all, item, null);
   return { root: all, droppedTags };
-}
-
-/** Nested objects become dotted columns; arrays stay in one cell as JSON. */
-export function jsonToCsv(root: JsonNode): string {
-  const records = root.type === 'array' ? root.children : [root];
-  const columns = new Map<string, number>();
-  const rows = records.map((record) => {
-    const row: string[] = [];
-    const used = new Set<string>();
-    const stack: { node: JsonNode; path: string }[] = [{ node: record, path: '' }];
-    while (stack.length) {
-      const { node, path } = stack.pop()!;
-      if (node.type === 'object' && node.children.length) {
-        for (let i = node.children.length - 1; i >= 0; i--) {
-          const child = node.children[i];
-          const name = decodeString(child.key!);
-          stack.push({ node: child, path: path ? `${path}.${name}` : name });
-        }
-        continue;
-      }
-      const column = path || 'value';
-      if (used.has(column)) throw new InputError(`Two values would share the CSV column ${JSON.stringify(column)}`);
-      used.add(column);
-      if (!columns.has(column)) columns.set(column, columns.size);
-      row[columns.get(column)!] = node.type === 'string' ? decodeString(node.raw)
-        : node.type === 'null' ? ''
-          : node.type === 'object' || node.type === 'array' ? printJson(node, { indent: 0 }) : node.raw;
-    }
-    return row;
-  });
-  const cell = (value = '') => (/[",\r\n]|^\s|\s$/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
-  // CSV readers skip blank lines, so a row that would be blank is written as one quoted empty cell.
-  const line = (row: string[]) => Array.from({ length: columns.size }, (_, index) => cell(row[index])).join(',') || '""';
-  return [[...columns.keys()].map(cell).join(','), ...rows.map(line)].join('\n');
 }

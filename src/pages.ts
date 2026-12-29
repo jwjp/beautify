@@ -95,6 +95,16 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
       notes: ['.ts, .tsx, .mts, .cts 파일을 엽니다.', '문법만 확인하며 타입 검사는 하지 않습니다.', 'Prettier 기본값을 사용하며 줄 너비를 80·100·120자 중에서 고를 수 있습니다.'],
     },
   },
+  graphql: {
+    en: {
+      text: 'Format GraphQL queries, mutations, fragments and schemas with Prettier.',
+      notes: ['Reads both operations and schema definitions, including descriptions and directives.', 'Checks syntax only; fields are not compared with a schema.', 'Comments stay where they are, and no request is ever sent.'],
+    },
+    ko: {
+      text: 'GraphQL 쿼리, 뮤테이션, 프래그먼트, 스키마를 Prettier로 정리합니다.',
+      notes: ['쿼리와 스키마 정의를 모두 읽으며 설명과 지시문도 처리합니다.', '문법만 확인하며 필드가 스키마에 있는지는 검사하지 않습니다.', '주석은 그대로 유지되고 요청을 보내지 않습니다.'],
+    },
+  },
   sql: {
     en: {
       text: 'Turn long queries into readable SQL, with keywords in the case you prefer. Choose your database so that its own syntax is understood.',
@@ -115,6 +125,16 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
       notes: ['표를 맞추고 목록 기호를 통일합니다.', '지원하는 언어의 코드 블록도 함께 정리합니다.', '긴 문단의 줄은 다시 나누지 않습니다.'],
     },
   },
+  csv: {
+    en: {
+      text: 'Check CSV and TSV files, make their quoting consistent, or convert them to JSON or a Markdown table.',
+      notes: ['Commas, tabs, semicolons and vertical bars are recognized as delimiters and kept.', 'Rows with too many or too few values are reported with their line numbers.', 'In JSON, unquoted numbers and true or false keep their type, long numbers and leading zeros stay as written, and an empty cell becomes null.'],
+    },
+    ko: {
+      text: 'CSV와 TSV 파일을 검사하고 따옴표를 일정하게 정리하거나, JSON이나 Markdown 표로 변환합니다.',
+      notes: ['쉼표, 탭, 세미콜론, 세로줄을 구분자로 인식하고 그대로 유지합니다.', '값이 많거나 모자란 행을 줄 번호와 함께 알려줍니다.', 'JSON으로 바꿀 때 따옴표 없는 숫자와 true, false는 형식을 유지하고, 긴 숫자와 앞자리 0은 원문 그대로 두며, 빈 칸은 null이 됩니다.'],
+    },
+  },
 };
 
 export function getGuide(format: FormatId, locale: Locale): Guide & { title: string } {
@@ -125,8 +145,8 @@ export function getGuide(format: FormatId, locale: Locale): Guide & { title: str
 export function pageMeta({ locale, format }: Route): { title: string; description: string } {
   if (!format) {
     return locale === 'ko'
-      ? { title: 'Beautify — 복잡한 데이터를 한눈에', description: 'JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, SQL, Markdown을 브라우저에서 정리하는 무료 오픈소스 도구입니다.' }
-      : { title: 'Beautify — Make data make sense', description: 'Beautify JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, SQL and Markdown in your browser. Free, private and open source.' };
+      ? { title: 'Beautify — 복잡한 데이터를 한눈에', description: 'JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown, CSV를 브라우저에서 정리하는 무료 오픈소스 도구입니다.' }
+      : { title: 'Beautify — Make data make sense', description: 'Beautify JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown and CSV in your browser. Free, private and open source.' };
   }
   const name = getFormat(format).name;
   return {

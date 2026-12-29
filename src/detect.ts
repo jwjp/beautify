@@ -1,4 +1,5 @@
 /** Guesses the format of pasted text. It only answers when the signs are clear, because a wrong hint is worse than none. */
+import { looksLikeCsv } from './csv';
 import type { FormatId } from './formats';
 import { parseJson, parseJsonLines } from './json';
 
@@ -13,6 +14,7 @@ const htmlStart = /^<(?:!doctype\s+html|(?:html|head|body|div|span|p|a|ul|ol|li|
 const sqlStart = /^(?:select\s[\s\S]*?\bfrom\s|select\s+[\d'(*]|insert\s+into\s|update\s+\S+\s+set\s|delete\s+from\s|merge\s+into\s|(?:create|alter|drop)\s+(?:or\s+replace\s+)?(?:temp(?:orary)?\s+|unique\s+)?(?:table|view|index|function|procedure|database|schema|trigger)\s|with\s+(?:recursive\s+)?\w+\s+as\s*\()/i;
 const scriptLine = /^(?:import\s+(?:[\w*{][^\n]*\sfrom\s+)?['"]|export\s+(?:default|const|let|function|async|class|interface|type|enum|\{|\*)|(?:const|let|var)\s+[\w${[]|(?:async\s+)?function\b[^\n]*\(|class\s+\w+[^\n]*\{|(?:module\.)?exports\b|['"]use strict['"]|(?:interface|enum|namespace)\s+\w+[^\n]*\{|type\s+\w+(?:<[^\n]*>)?\s*=)/m;
 const typeSigns = /^(?:export\s+)?(?:declare\s+|(?:const\s+)?enum\s+\w+\s*\{|interface\s+\w+|type\s+\w+(?:<[^\n]*>)?\s*=|import\s+type\s)|[\w)\]?]\s*:\s*(?:string|number|boolean|void|unknown|any|never)\b(?:\[\])?\s*[,;)=|{]/m;
+const graphqlStart = /^(?:(?:query|mutation|subscription)\b\s*\w*\s*(?:\([^)]*\)\s*)?(?:@\w+[^{]*)?\{|fragment\s+\w+\s+on\s+\w+|(?:extend\s+)?(?:type|input)\s+\w+\s*(?:implements\s[\w\s&]+)?(?:@\w[^{]*)?\{\s*(?:[#"]|\w+\s*(?:\([^)]*\)\s*)?:\s*\[*[A-Z]\w*[\]!]*\s*[\w@}"#])|schema\s*\{|scalar\s+[A-Z]\w*\s*(?:\n|$)|directive\s+@)/;
 /** Languages that are not supported but share braces and keywords with those that are. */
 const otherLanguage = /^(?:package\s+[\w.]+;?\s*$|using\s+[\w.]+;|#include\b|func\s|fn\s|def\s+\w|public\s+(?:static|class|final|interface)\b)|^[ \t]*(?:int|long|double|float|char|String|void|bool|boolean)\s+\w+\s*[;=(]/m;
 const cssAtRule = /^@(?:media|import|charset|font-face|keyframes|supports|layer|use|mixin|include)\b/;
@@ -66,6 +68,8 @@ export function detectFormat(source: string): Guess | null {
 
   if (sqlStart.test(skipComments(start, /^\s*--[^\n]*(?:\n|$)/))) return only('sql');
 
+  if (graphqlStart.test(skipComments(start, /^\s*(?:#[^\n]*(?:\n|$)|"""[\s\S]*?""")/))) return only('graphql');
+
   const code = skipComments(start, /^\s*\/\/[^\n]*(?:\n|$)/);
   if (otherLanguage.test(code)) return null;
   if (scriptLine.test(code) && !/^#{1,6} |^```/m.test(start)) return only(typeSigns.test(code) ? 'typescript' : 'javascript');
@@ -84,6 +88,8 @@ export function detectFormat(source: string): Guess | null {
   const isYaml = pairs > 0 && !/^\s*- (?![^\n]*:(?:\s|$))/.test(lines[0]) && lines.length > 1 && pairs + items >= lines.length * 0.7;
   if (isYaml && !(frontMatter && /^#{1,6} \S/m.test(body))) return only('yaml');
   if (/^#{1,6} \S/.test(body) || (/^(?:#{1,6} \S|```)/m.test(body) && /^(?:[-*] |\d+\. |> |\|.*\|)|\[[^\]\n]{1,200}\]\([^)\n]{1,300}\)/m.test(body))) return only('markdown');
+  // The last line of a long text is probably cut.
+  if (looksLikeCsv(text.length > SAMPLE_CHARS ? start.slice(0, start.lastIndexOf('\n')) : start.replaceAll('\r\n', '\n'))) return only('csv');
   return null;
 }
 

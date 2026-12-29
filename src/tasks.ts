@@ -1,11 +1,11 @@
 import { InputError } from './errors';
-import type { OutputFormat } from './formats';
+import type { FormatId } from './formats';
 import type { FormatRequest, FormatResult } from './formatter';
 import type { DiffResult, DiffSide } from './lineDiff';
 
 export type Task =
   | { kind: 'format'; request: FormatRequest }
-  | { kind: 'highlight'; text: string; format: OutputFormat }
+  | { kind: 'highlight'; text: string; format: FormatId }
   | { kind: 'diff'; left: DiffSide; right: DiffSide; ignoreKeyOrder: boolean };
 
 export type WorkerReply =
@@ -75,6 +75,6 @@ export function runDiff(left: DiffSide, right: DiffSide, ignoreKeyOrder: boolean
   return diffLane.run({ kind: 'diff', left, right, ignoreKeyOrder }) as Promise<DiffResult>;
 }
 
-export function runHighlight(text: string, format: OutputFormat): Promise<string[] | null> {
+export function runHighlight(text: string, format: FormatId): Promise<string[] | null> {
   return highlightLane.run({ kind: 'highlight', text, format }) as Promise<string[] | null>;
 }

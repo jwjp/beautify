@@ -1,7 +1,7 @@
 import type { Options, Plugin } from 'prettier';
 import type { SqlLanguage } from 'sql-formatter';
 import { InputError, positionAt, toInputError } from './errors';
-import { getFormat, type Action, type FormatId, type IndentSize, type KeywordCase, type LineWidth, type OutputFormat } from './formats';
+import { getFormat, type Action, type FormatId, type IndentSize, type KeywordCase, type LineWidth } from './formats';
 import { parseJson, parseJsonLines, printJson, type Finding } from './json';
 import { printXml } from './xml';
 
@@ -20,16 +20,19 @@ export type FormatRequest = {
 
 export type FormatResult = {
   output: string;
-  format: OutputFormat;
+  format: FormatId;
   /** Set when the output needs a different file extension than the format's default. */
   extension?: string;
   duplicates: Finding[];
   /** YAML tags such as !Ref that JSON has no place for. */
   droppedTags?: Finding[];
+  /** Lines of CSV rows that do not have as many values as the header. */
+  unevenRows?: number[];
 };
 
 const pluginLoaders = {
   babel: () => import('prettier/plugins/babel'),
+  graphql: () => import('prettier/plugins/graphql'),
   estree: () => import('prettier/plugins/estree'),
   html: () => import('prettier/plugins/html'),
   markdown: () => import('prettier/plugins/markdown'),
@@ -49,7 +52,7 @@ async function prettify(source: string, parser: string, names: PluginName[], { i
   return result.trimEnd();
 }
 
-async function formatXml(source: string, indent: IndentSize): Promise<string> {
+async function formatXml(source: string, indent: IndentSize | 0): Promise<string> {
   const { XMLValidator } = await import('fast-xml-parser');
   const validation = XMLValidator.validate(source);
   if (validation !== true) throw new InputError(validation.err.msg, validation.err.line, validation.err.col);
@@ -109,7 +112,7 @@ async function runJson(request: FormatRequest): Promise<FormatResult> {
       return { output: jsonToYaml(root, indent === 'tab' ? 2 : indent), format: 'yaml', duplicates };
     }
     case 'to-csv': {
-      const { jsonToCsv } = await import('./convert');
+      const { jsonToCsv } = await import('./csv');
       return { output: jsonToCsv(root), format: 'csv', duplicates };
     }
     default:
@@ -120,9 +123,22 @@ async function runJson(request: FormatRequest): Promise<FormatResult> {
   }
 }
 
+async function runCsv({ source, indent, action }: FormatRequest): Promise<FormatResult> {
+  const { csvToJson, csvToMarkdown, parseCsv, printCsv } = await import('./csv');
+  const table = parseCsv(source);
+  const shared = { duplicates: [], unevenRows: table.uneven };
+  if (action === 'to-json') {
+    const { root, duplicates } = csvToJson(table);
+    return { ...shared, output: printJson(root, { indent }), format: 'json', extension: 'json', duplicates };
+  }
+  if (action === 'to-markdown') return { ...shared, output: csvToMarkdown(table), format: 'markdown' };
+  return { ...shared, output: printCsv(table), format: 'csv', extension: table.delimiter === '\t' ? 'tsv' : 'csv' };
+}
+
 async function run(request: FormatRequest): Promise<FormatResult> {
   const { source, format, variant, indent, action } = request;
   if (format === 'json') return runJson(request);
+  if (format === 'csv') return runCsv(request);
   if (format === 'yaml' && action === 'to-json') {
     const { yamlToJson } = await import('./convert');
     const { root, droppedTags } = yamlToJson(source);
@@ -130,13 +146,14 @@ async function run(request: FormatRequest): Promise<FormatResult> {
   }
   const done = (output: string, extension?: string): FormatResult => ({ output, format, extension, duplicates: [] });
   switch (format) {
-    case 'xml': return done(await formatXml(source, indent));
+    case 'xml': return done(await formatXml(source, action === 'minify' ? 0 : indent));
     case 'yaml': return done(await formatYaml(request));
     case 'html': return done(await prettify(source, 'html', ['html', 'postcss', 'babel', 'estree'], request));
     case 'css': return done(await prettify(source, variant || 'css', ['postcss'], request), variant || 'css');
     case 'javascript': return done(await prettify(source, 'babel', ['babel', 'estree'], request));
     case 'typescript': return done(await prettify(source, 'babel-ts', ['babel', 'estree'], request));
     case 'markdown': return done(await prettify(source, 'markdown', ['markdown', 'html', 'postcss', 'babel', 'estree', 'yaml'], request));
+    case 'graphql': return done(await prettify(source, 'graphql', ['graphql'], request));
     case 'sql': return done(await formatSqlSource(request));
   }
 }

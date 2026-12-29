@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, Check, CheckCheck, CircleAlert, CircleCheck, Clipboard, Code2, Pin, Search, WrapText } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
-import { formatLabel, type FormatId } from '../formats';
+import { getFormat, type FormatId } from '../formats';
 import type { FormatResult } from '../formatter';
 import type { Translations } from '../i18n';
 import type { JsonNode } from '../json';
@@ -32,7 +32,7 @@ export function OutputPanel({ t, format, result, outputInfo, status, isFormattin
   return (
     <section className="editor-card output-card" aria-labelledby="output-heading" aria-busy={isFormatting}>
       <div className="editor-header">
-        <div className="editor-heading"><span className="editor-icon output-icon"><CheckCheck size={18} /></span><div><h3 id="output-heading">{t.output}{result && result.format !== format ? ` · ${formatLabel(result.format)}` : ''}</h3><p>{t.outputSub}</p></div></div>
+        <div className="editor-heading"><span className="editor-icon output-icon"><CheckCheck size={18} /></span><div><h3 id="output-heading">{t.output}{result && result.format !== format ? ` · ${getFormat(result.format).name}` : ''}</h3><p>{t.outputSub}</p></div></div>
         <div className="header-actions">
           <button className="icon-text-button compare-add-button" onClick={onPin} disabled={!result} title={t.addToCompare} aria-label={t.addToCompare}><Pin size={16} /><span>{t.addToCompare}</span></button>
           <button className="icon-text-button" onClick={() => void copy('output', output)} disabled={!result} title={t.copy} aria-label={copied ? t.copied : t.copy}>{copied ? <Check size={16} /> : <Clipboard size={16} />}<span>{copied ? t.copied : t.copy}</span></button>

@@ -17,6 +17,7 @@ type XmlNode = {
 /** Removes extra whitespace between attributes; quoted values are kept. */
 const tidyTag = (tag: string) => tag.replace(/"[^"]*"|'[^']*'|\s+/g, (part) => (/^\s/.test(part) ? ' ' : part)).replace(/ (?=\/?>$)/, '');
 
+/** An indent of 0 puts all elements on one line. */
 export function printXml(text: string, indent: number | 'tab'): string {
   const unit = indentUnit(indent);
   let pos = 0;
@@ -111,5 +112,5 @@ export function printXml(text: string, indent: number | 'tab'): string {
     steps.push(pad + text.slice(text.lastIndexOf('</', node.end - 1), node.end).replace(/\s+(?=>$)/, ''));
     pushChildren(node, depth + 1);
   }
-  return lines.join('\n');
+  return lines.join(indent ? '\n' : '');
 }

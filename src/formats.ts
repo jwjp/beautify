@@ -1,13 +1,12 @@
 /** Single source of truth for every supported format. UI, engines and static pages all read from here. */
 
-export type FormatId = 'json' | 'yaml' | 'xml' | 'html' | 'css' | 'javascript' | 'typescript' | 'sql' | 'markdown';
-export type OutputFormat = FormatId | 'csv';
+export type FormatId = 'json' | 'yaml' | 'xml' | 'html' | 'css' | 'javascript' | 'typescript' | 'graphql' | 'sql' | 'markdown' | 'csv';
 export type IndentSize = 2 | 4 | 'tab';
 export const lineWidths = [80, 100, 120] as const;
 export type LineWidth = (typeof lineWidths)[number];
 export const keywordCases = ['upper', 'lower', 'preserve'] as const;
 export type KeywordCase = (typeof keywordCases)[number];
-export type Action = 'format' | 'minify' | 'to-yaml' | 'to-csv' | 'to-json';
+export type Action = 'format' | 'minify' | 'to-yaml' | 'to-csv' | 'to-json' | 'to-markdown';
 
 type Variant = { id: string; name: string };
 
@@ -17,7 +16,8 @@ export type FormatDefinition = {
   extension: string;
   /** Recognized file extensions, mapped to the variant they select (null keeps the current one). */
   files: Record<string, string | null>;
-  highlight: string;
+  /** Name of the highlight.js language; null shows plain text. */
+  highlight: string | null;
   /** The first variant is the default. */
   variants?: readonly Variant[];
   /** Actions offered next to the main Beautify button. */
@@ -44,7 +44,7 @@ export const formats: readonly FormatDefinition[] = [
   },
   {
     id: 'xml', name: 'XML', extension: 'xml', highlight: 'xml',
-    files: { xml: null, svg: null, xsd: null, xsl: null, xslt: null, rss: null, atom: null, plist: null }, actions: [],
+    files: { xml: null, svg: null, xsd: null, xsl: null, xslt: null, rss: null, atom: null, plist: null }, actions: ['minify'],
     sample: '<project name="beautify"><version>1.0.0</version><features><feature>format</feature><feature>inspect</feature><feature>copy</feature></features></project>',
   },
   {
@@ -67,6 +67,10 @@ export const formats: readonly FormatDefinition[] = [
     sample: 'interface Contributor{name:string;role:"maintainer"|"developer"}const contributors:Contributor[]=[{name:"Alex",role:"maintainer"}];export function greet({name}:Contributor):string{return `Hello, ${name}!`}',
   },
   {
+    id: 'graphql', name: 'GraphQL', extension: 'graphql', highlight: 'graphql', hasWidth: true, files: { graphql: null, gql: null }, actions: [],
+    sample: 'query Project($name:String!,$first:Int=10){project(name:$name){id name version contributors(first:$first){nodes{...Person}}}}fragment Person on Contributor{name role}',
+  },
+  {
     id: 'sql', name: 'SQL', extension: 'sql', highlight: 'sql', files: { sql: null },
     variants: [
       { id: 'sql', name: 'Standard SQL' }, { id: 'postgresql', name: 'PostgreSQL' }, { id: 'mysql', name: 'MySQL' },
@@ -79,6 +83,10 @@ export const formats: readonly FormatDefinition[] = [
   {
     id: 'markdown', name: 'Markdown', extension: 'md', highlight: 'markdown', spacesOnly: true, files: { md: null, markdown: null }, actions: [],
     sample: '# Beautify\nA small tool for **readable code**.\n\n- Format JSON, YAML, and more\n- Inspect nested data\n- Keep your content in your browser\n\nVisit [GitHub](https://github.com).',
+  },
+  {
+    id: 'csv', name: 'CSV', extension: 'csv', highlight: null, files: { csv: null, tsv: null }, actions: ['to-json', 'to-markdown'],
+    sample: 'name,role,"commits",note\nAlex,"maintainer",128,"Reviews, releases"\nSam,developer,64,\n"Kim","designer",12,"Said ""hello"" first"',
   },
 ];
 
@@ -96,10 +104,6 @@ export function defaultVariant(id: FormatId): string {
   return getFormat(id).variants?.[0].id ?? '';
 }
 
-export function formatLabel(id: OutputFormat): string {
-  return id === 'csv' ? 'CSV' : getFormat(id).name;
-}
-
 export function formatFromFilename(filename: string): { format: FormatId; variant: string | null } | null {
   const extension = filename.toLowerCase().split('.').pop() ?? '';
   for (const item of formats) {
@@ -109,7 +113,7 @@ export function formatFromFilename(filename: string): { format: FormatId; varian
 }
 
 /** Keeps the name of an opened file, and its extension too unless the result is of another type. */
-export function downloadName(opened: string | null, format: OutputFormat, extension = format === 'csv' ? 'csv' : getFormat(format).extension): string {
+export function downloadName(opened: string | null, format: FormatId, extension = getFormat(format).extension): string {
   if (!opened) return `beautified.${extension}`;
   const source = formatFromFilename(opened);
   if (source?.format === format && (source.variant === null || source.variant === extension)) return opened;

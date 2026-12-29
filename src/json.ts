@@ -21,6 +21,11 @@ export type JsonNode = {
 export type Finding = { key: string; line: number };
 export type ParsedJson = { root: JsonNode; duplicates: Finding[] };
 
+/** Text that is a number in JSON as it stands. */
+export const jsonNumber = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+/** A node without a parent. Objects and arrays have an empty `raw`. */
+export const scalar = (type: JsonNode['type'], raw: string): JsonNode => ({ type, raw, key: null, index: 0, parent: null, children: [] });
+
 const NO_CHILDREN: JsonNode[] = [];
 const MAX_DEPTH = 2000;
 export const MAX_FINDINGS = 5;
@@ -216,7 +221,7 @@ export function jsonPath(node: JsonNode): string {
 
 /** Reads JSON Lines into one array node, keeping line numbers in errors. */
 export function parseJsonLines(text: string): ParsedJson {
-  const root: JsonNode = { type: 'array', raw: '', key: null, index: 0, parent: null, children: [] };
+  const root = scalar('array', '');
   const duplicates: Finding[] = [];
   text.split('\n').forEach((line, index) => {
     if (!line.trim()) return;

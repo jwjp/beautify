@@ -1,6 +1,6 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useEffect, useMemo, useRef, useState, type Ref, type UIEvent } from 'react';
-import type { OutputFormat } from '../formats';
+import type { FormatId } from '../formats';
 import { highlightLines } from '../highlight';
 import { runHighlight } from '../tasks';
 import { MAX_ROWS, type Match } from '../text';
@@ -13,11 +13,11 @@ const MAX_HIGHLIGHT_CHARS = 1_500_000;
 const MAX_LINE_CHARS = 10_000;
 
 /** JSON tokens never span lines, so each visible line can be highlighted alone. Other formats need the whole text. */
-export function canHighlight(value: string, format: OutputFormat): boolean {
+export function canHighlight(value: string, format: FormatId): boolean {
   return format === 'json' || value.length <= MAX_HIGHLIGHT_CHARS;
 }
 
-function useHighlight(value: string, format: OutputFormat): string[] | null {
+function useHighlight(value: string, format: FormatId): string[] | null {
   const instant = useMemo(
     () => (value.length <= INSTANT_HIGHLIGHT_CHARS ? highlightLines(value, format) : null),
     [value, format],
@@ -49,7 +49,7 @@ function rangeOf(code: Element, { column, length }: Match): Range | null {
 }
 
 export function CodeView({ value, format, wrap, label, scrollRef, onScroll, target = null }: {
-  value: string; format: OutputFormat; wrap: boolean; label: string;
+  value: string; format: FormatId; wrap: boolean; label: string;
   scrollRef?: Ref<HTMLDivElement>; onScroll?: (event: UIEvent<HTMLDivElement>) => void;
   /** The search match to scroll to and mark. */
   target?: Match | null;

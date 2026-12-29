@@ -10,10 +10,11 @@ English is the default interface language. Switch to 한국어 from the header. 
 
 ## Features
 
-- Format JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, SQL, and Markdown.
+- Format JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown, and CSV.
 - Keep JSON values exactly as written: long numbers, `1.0`, key order, and duplicate keys (with a warning).
 - Read JSONC, JSON Lines, SCSS, Less, and eight database-specific SQL dialects.
-- Minify JSON, sort its keys, or convert JSON to YAML or CSV and YAML to JSON.
+- Minify JSON and XML, sort JSON keys, and convert JSON to YAML or CSV, YAML to JSON, and CSV to JSON or a Markdown table.
+- Find CSV rows with too many or too few values.
 - Explore JSON in a tree: search keys and values, then copy the path or value of any item.
 - Get a hint when the pasted text looks like another format.
 - Pin results or the raw input side by side and see the changed words, optionally ignoring JSON key order.
@@ -48,16 +49,17 @@ Run the unit tests with `npm test`. The end-to-end tests need Google Chrome, `np
 | Format | Engine |
 | --- | --- |
 | JSON, JSON Lines | Built-in lossless parser and printer (`src/json.ts`) |
-| JSONC, YAML, HTML, CSS, SCSS, Less, JavaScript, TypeScript, Markdown | [Prettier](https://prettier.io/) |
+| JSONC, YAML, HTML, CSS, SCSS, Less, JavaScript, TypeScript, GraphQL, Markdown | [Prettier](https://prettier.io/) |
 | YAML to JSON | [yaml](https://eemeli.org/yaml/) |
 | XML | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) validation and a built-in printer (`src/xml.ts`) |
+| CSV, TSV | Built-in reader and writer (`src/csv.ts`) |
 | SQL | [SQL Formatter](https://github.com/sql-formatter-org/sql-formatter) |
 
-Choose the SQL dialect that matches your database. Formatting does not verify that a query will run. XML elements that contain text are kept exactly as written, so their whitespace does not change. Converting YAML to JSON drops comments and lists the custom tags it had to remove, and CSV stores arrays as JSON inside one cell.
+Choose the SQL dialect that matches your database. Formatting does not verify that a query will run. XML elements that contain text are kept exactly as written, so their whitespace does not change. Converting YAML to JSON drops comments and lists the custom tags it had to remove, and CSV stores arrays as JSON inside one cell. Converting CSV to JSON reads unquoted numbers, `true` and `false` as such and an empty cell as `null`; quoted values stay text. YAML with unquoted `{{ }}` template code is refused, because formatting would break it.
 
 ## Privacy
 
-Formatting runs in your browser. Files you open and text you paste are not uploaded by this app. Only the interface language is saved in local storage; input and output are not persisted. The browser also caches the app's own files so that it works offline.
+Formatting runs in your browser. Files you open and text you paste are not uploaded by this app. Only the interface language and layout options, such as the indentation, are saved in local storage; input and output are not persisted. The browser also caches the app's own files so that it works offline.
 
 Every dependency is bundled during the build. The published pages carry a content security policy that blocks network requests from page scripts. Background workers are outside that page policy; they only load the app's own formatting engines.
 
