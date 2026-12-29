@@ -3,6 +3,7 @@ import type { Locale, Translations } from '../i18n';
 import type { Route } from '../pages';
 import { GithubIcon } from './GithubIcon';
 import { PageLink } from './PageLink';
+import { ThemeButton } from './ThemeButton';
 
 export function Header({ route, t, onLocale }: { route: Route; t: Translations; onLocale: (locale: Locale) => void }) {
   const localeLink = (locale: Locale, label: string) => (
@@ -18,6 +19,7 @@ export function Header({ route, t, onLocale }: { route: Route; t: Translations; 
     <div className="topbar-right">
       <span className="topbar-tagline">{t.tagline}</span>
       <a className="github-link" href="https://github.com/jwjp/beautify" target="_blank" rel="noreferrer" aria-label={t.opensource} title={t.opensource}><GithubIcon size={19} /></a>
+      <ThemeButton label={t.theme} />
       <nav className="language-switch" aria-label={t.language}>
         <Globe2 size={15} />{localeLink('en', 'EN')}<span className="language-divider">/</span>{localeLink('ko', '한국어')}
       </nav>

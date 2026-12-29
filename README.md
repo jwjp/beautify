@@ -21,6 +21,7 @@ English is the default interface language. Switch to 한국어 from the header. 
 - Indent with spaces or tabs, choose the line width and the case of SQL keywords, and search long results.
 - Jump from an error to the line that caused it.
 - Open files up to 10 MB by picker or drag and drop, including EUC-KR and other legacy encodings.
+- Use a light or dark theme; it follows your system until you choose one.
 - Work offline after the first visit, or install it as an app.
 - Use **Ctrl/⌘ + Enter** to format quickly.
 
@@ -59,7 +60,7 @@ Choose the SQL dialect that matches your database. Formatting does not verify th
 
 ## Privacy
 
-Formatting runs in your browser. Files you open and text you paste are not uploaded by this app. Only the interface language and layout options, such as the indentation, are saved in local storage; input and output are not persisted. The browser also caches the app's own files so that it works offline.
+Formatting runs in your browser. Files you open and text you paste are not uploaded by this app. Only the interface language, theme and layout options, such as the indentation, are saved in local storage; input and output are not persisted. The browser also caches the app's own files so that it works offline.
 
 Every dependency is bundled during the build. The published pages carry a content security policy that blocks network requests from page scripts. Background workers are outside that page policy; they only load the app's own formatting engines.
 

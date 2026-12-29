@@ -1,9 +1,9 @@
 .compare-add-button {
-  color: #86e6d2;
+  color: var(--accent);
 }
 .compare-add-button:hover:not(:disabled) {
-  color: #adf6e6;
-  background: #1c3c3d;
+  color: var(--accent-strong);
+  background: var(--accent-hover);
 }
 .action-buttons {
   display: flex;
@@ -16,16 +16,16 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #375955;
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
   padding: 0 13px;
-  background: #142d32;
-  color: #9ae9d9;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 11px;
   font-weight: 760;
 }
 .comparison-jump:hover {
-  background: #1b3e42;
+  background: var(--accent-hover);
 }
 .comparison-jump span {
   min-width: 19px;
@@ -41,7 +41,7 @@
 
 .compare-section {
   padding: 31px 0 68px;
-  border-top: 1px solid #263248;
+  border-top: 1px solid var(--line);
   scroll-margin-top: 18px;
 }
 .compare-topline {
@@ -55,7 +55,7 @@
   margin-bottom: 19px;
 }
 .compare-intro p {
-  color: #8da1b8;
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -65,26 +65,26 @@
   align-items: center;
   gap: 7px;
   white-space: nowrap;
-  border: 1px solid #344258;
+  border: 1px solid var(--line);
   border-radius: 7px;
   padding: 0 11px;
-  background: #162235;
-  color: #879bb1;
+  background: var(--control);
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 730;
 }
 .sync-button:hover,
 .sync-button.active {
-  color: #9be9db;
-  border-color: #356a64;
-  background: #193637;
+  color: var(--accent);
+  border-color: var(--accent-line);
+  background: var(--accent-hover);
 }
 
 .compare-empty {
   min-height: 174px;
-  border: 1px dashed #36516a;
+  border: 1px dashed var(--line-strong);
   border-radius: 12px;
-  background: linear-gradient(145deg, #122137, #111b2b);
+  background: linear-gradient(145deg, var(--control), var(--surface));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -97,20 +97,20 @@
   width: 39px;
   height: 39px;
   border-radius: 10px;
-  background: #20413f;
-  color: #82e6d1;
+  background: var(--accent-soft);
+  color: var(--accent);
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 4px;
 }
 .compare-empty strong {
-  color: #dce9f5;
+  color: var(--text);
   font-size: 13px;
 }
 .compare-empty p {
   max-width: 420px;
-  color: #8095ad;
+  color: var(--text-muted);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -132,13 +132,13 @@
 .snapshot-card {
   min-width: 0;
   height: 415px;
-  border: 1px solid #314157;
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: #101b2a;
+  background: var(--surface);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 12px 26px #04091324;
+  box-shadow: 0 12px 26px var(--shadow);
 }
 .snapshot-header {
   height: 55px;
@@ -147,7 +147,7 @@
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  border-bottom: 1px solid #29394e;
+  border-bottom: 1px solid var(--line);
 }
 .snapshot-number {
   font:
@@ -155,8 +155,8 @@
     SFMono-Regular,
     Consolas,
     monospace;
-  color: #75e5ce;
-  background: #1c3a3d;
+  color: var(--accent);
+  background: var(--accent-soft);
   border-radius: 5px;
   padding: 5px;
 }
@@ -166,7 +166,7 @@
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
-  color: #e4edf7;
+  color: var(--text);
   padding: 6px 5px;
   font-size: 12px;
   font-weight: 760;
@@ -174,11 +174,11 @@
   text-overflow: ellipsis;
 }
 .snapshot-header input:hover {
-  border-color: #38516a;
+  border-color: var(--line-strong);
 }
 .snapshot-header input:focus {
-  border-color: #69dfca;
-  background: #192b3c;
+  border-color: var(--accent);
+  background: var(--control);
 }
 .snapshot-actions {
   display: flex;
@@ -193,15 +193,15 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #91a3b8;
+  color: var(--text-muted);
 }
 .snapshot-actions button:hover {
-  background: #263950;
-  color: #dff7f1;
+  background: var(--hover);
+  color: var(--accent-strong);
 }
 .snapshot-actions button:last-child:hover {
-  background: #412b37;
-  color: #ffb7bd;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 .snapshot-meta {
   height: 33px;
@@ -211,8 +211,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  border-bottom: 1px solid #26374c;
-  color: #8a9db5;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
   font:
     11px ui-monospace,
     SFMono-Regular,
@@ -221,19 +221,19 @@
   white-space: nowrap;
 }
 .snapshot-format {
-  color: #94cfc5;
+  color: var(--accent);
   font-weight: 750;
 }
 .meta-dot {
   padding: 0 4px;
-  color: #4e687d;
+  color: var(--text-faint);
 }
 .snapshot-card .code-output {
   flex: 1;
   height: auto;
   min-height: 0;
   min-width: 0;
-  background: #0e1827;
+  background: var(--inset);
 }
 
 .compare-tools {
@@ -248,9 +248,9 @@
   margin-bottom: 11px;
 }
 .diff-card {
-  border: 1px solid #314157;
+  border: 1px solid var(--line);
   border-radius: 11px;
-  background: #0e1827;
+  background: var(--inset);
   overflow: hidden;
 }
 .diff-bar {
@@ -258,8 +258,8 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-bottom: 1px solid #29394e;
-  color: #a9bad0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-soft);
   font-size: 12px;
 }
 .diff-bar span {
@@ -271,10 +271,10 @@
   border-radius: 6px;
   padding: 5px;
   background: none;
-  color: #89cfc3;
+  color: var(--accent);
 }
 .diff-bar button:hover:not(:disabled) {
-  background: #20344a;
+  background: var(--hover);
 }
 .diff-bar button:disabled {
   opacity: 0.4;
@@ -298,7 +298,7 @@
     SFMono-Regular,
     Consolas,
     monospace;
-  color: #d8e3f4;
+  color: var(--text);
 }
 .diff-cell {
   display: flex;
@@ -306,7 +306,7 @@
   min-height: 21px;
 }
 .diff-cell + .diff-cell {
-  border-left: 1px solid #314157;
+  border-left: 1px solid var(--line);
 }
 .diff-cell code {
   font: inherit;
@@ -316,20 +316,20 @@
   padding-right: 10px;
 }
 .diff-cell.removed {
-  background: #4a262d;
+  background: var(--removed);
 }
 .diff-cell.added {
-  background: #17432f;
+  background: var(--added);
 }
 .diff-cell.blank {
-  background: #131f30;
+  background: var(--surface);
 }
 .diff-number {
   flex: none;
   width: 52px;
   padding-right: 8px;
   text-align: right;
-  color: #8a9db5;
+  color: var(--text-muted);
 }
 .diff-number::before {
   content: attr(data-line);
@@ -392,21 +392,21 @@
   color: inherit;
 }
 .diff-cell.removed mark {
-  background: #8c3a48;
+  background: var(--removed-mark);
 }
 .diff-cell.added mark {
-  background: #1f7a50;
+  background: var(--added-mark);
 }
 .hint-banner {
   margin-top: 12px;
-  border: 1px solid #356a64;
+  border: 1px solid var(--accent-line);
   border-radius: 8px;
   padding: 8px 14px;
   display: flex;
   align-items: center;
   gap: 9px;
-  background: #142d32;
-  color: #a9e6db;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 12px;
 }
 .hint-banner svg {
@@ -417,13 +417,13 @@
   align-items: center;
   gap: 6px;
   margin-left: auto;
-  border: 1px solid #47857d;
+  border: 1px solid var(--accent-line);
   border-radius: 6px;
   padding: 5px 11px;
   background: none;
-  color: #c9f7ee;
+  color: var(--accent-strong);
   font-weight: 700;
 }
 .hint-banner button:hover {
-  background: #1f4448;
+  background: var(--accent-hover);
 }
