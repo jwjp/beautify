@@ -326,6 +326,24 @@ test('remembers layout options but not the text', async ({ page }) => {
   await expect(output(page).locator('.code-line').nth(1).locator('code')).toHaveText('    "project": "beautify",');
 });
 
+test('follows the system theme and remembers another choice', async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('');
+  const light = await background();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const dark = await background();
+  expect(light).not.toBe(dark);
+  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+  expect(await background()).toBe(light);
+  await page.goto('json/');
+  expect(await background()).toBe(light);
+  await page.getByRole('button', { name: 'Switch between light and dark' }).click();
+  expect(await background()).toBe(dark);
+  await page.emulateMedia({ colorScheme: 'light' });
+  expect(await background()).toBe(light);
+});
+
 test('has a static page for every format and language', async ({ page, request, browser }) => {
   const html = await (await request.get('ko/sql/')).text();
   expect(html).toContain('<html lang="ko">');
@@ -381,4 +399,6 @@ test('shows the editor on the first phone screen', async ({ page }) => {
   await page.goto('');
   expect((await input(page).boundingBox())!.y).toBeLessThan(480);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.goto('csv/');
+  await expect(page.getByRole('link', { name: 'CSV' })).toBeInViewport({ ratio: 1 });
 });

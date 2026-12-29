@@ -57,6 +57,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const onCopyError = (failed: boolean) => setNotice(failed ? 'clipboardError' : null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const formatListRef = useRef<HTMLElement>(null);
   const compareRef = useRef<HTMLElement>(null);
   const nextSnapshotId = useRef(1);
 
@@ -96,6 +97,15 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   }, []);
 
   useEffect(() => { if (earlyInput !== undefined) updateSource(earlyInput); }, []);
+
+  // Phones show the formats in one scrolling row, where the current one can be out of sight.
+  useEffect(() => {
+    const list = formatListRef.current;
+    const active = list?.querySelector('.active');
+    if (!list || !active) return;
+    const [view, item] = [list.getBoundingClientRect(), active.getBoundingClientRect()];
+    if (item.left < view.left || item.right > view.right) list.scrollLeft += item.left - view.left - (view.width - item.width) / 2;
+  }, [format]);
 
   // The saved language only applies to the bare home page; every other address states its language.
   useEffect(() => {
@@ -306,7 +316,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
 
           <div className="format-picker">
             <div className="picker-label">{t.formats}<ArrowRight size={16} /></div>
-            <nav className="format-list" aria-label={t.formats}>
+            <nav className="format-list" ref={formatListRef} aria-label={t.formats}>
               {formats.map((item) => {
                 const Icon = formatIcons[item.id];
                 return <PageLink key={item.id} to={{ locale, format: item.id }} onOpen={() => selectFormat(item.id)} className={`format-button ${format === item.id ? 'active' : ''}`} aria-current={format === item.id ? 'true' : undefined}>
