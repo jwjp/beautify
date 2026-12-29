@@ -1,25 +1,33 @@
 /** Routes and per-format copy. Used by the app and by the build step that writes one static page per route. */
-import { formats, getFormat, isFormatId, type FormatId } from './formats';
+import { formats, getFormat, isFormatId, type Action, type FormatDefinition, type FormatId } from './formats';
 import type { Locale } from './i18n';
 
-/** `format` is null on the home page, which starts with JSON. */
-export type Route = { locale: Locale; format: FormatId | null };
+/** `format` is null on the home page, which starts with JSON. `action` is set on the page of a conversion. */
+export type Route = { locale: Locale; format: FormatId | null; action?: Conversion };
+export type Conversion = Extract<Action, `to-${string}`>;
+
+const isConversion = (action: Action): action is Conversion => action.startsWith('to-');
+export const conversions = formats.flatMap(({ id, actions }) => actions.filter(isConversion).map((action) => ({ format: id, action })));
+/** The format that a conversion writes. */
+export const targetOf = (action: Conversion): FormatDefinition => getFormat(action.slice(3) as FormatId);
 
 export const routes: Route[] = (['en', 'ko'] as const).flatMap((locale) => [
   { locale, format: null },
   ...formats.map((item) => ({ locale, format: item.id })),
+  ...conversions.map((item) => ({ locale, ...item })),
 ]);
 
-/** Path below the site base, such as "", "json/" or "ko/json/". */
-export function routePath({ locale, format }: Route): string {
-  return `${locale === 'ko' ? 'ko/' : ''}${format ? `${format}/` : ''}`;
+/** Path below the site base, such as "", "json/", "json-to-csv/" or "ko/json/". */
+export function routePath({ locale, format, action }: Route): string {
+  return `${locale === 'ko' ? 'ko/' : ''}${format ? `${format}${action ? `-${action}` : ''}/` : ''}`;
 }
 
 export function parseRoute(pathname: string, base: string): Route {
   const parts = (pathname.startsWith(base) ? pathname.slice(base.length) : '').split('/').filter((part) => part && part !== 'index.html');
   const locale = parts[0] === 'ko' ? 'ko' : 'en';
   const name = locale === 'ko' ? parts[1] : parts[0];
-  return { locale, format: name && isFormatId(name) ? name : null };
+  const conversion = conversions.find((item) => `${item.format}-${item.action}` === name);
+  return { locale, ...(conversion ?? { format: name && isFormatId(name) ? name : null }) };
 }
 
 type Guide = { text: string; notes: string[] };
@@ -137,18 +145,56 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
   },
 };
 
-export function getGuide(format: FormatId, locale: Locale): Guide & { title: string } {
+const conversionGuides: Record<string, Record<Locale, Guide>> = {
+  'json-to-yaml': {
+    en: { text: 'Convert JSON to YAML for configuration files. Long numbers, decimals such as 1.0 and key order stay as written.', notes: ['Text that YAML would read as something else, such as yes or 01, is put in quotes.', 'JSONC and JSON Lines can be converted too; comments are dropped.', 'Duplicate keys are reported, because YAML does not allow them.'] },
+    ko: { text: 'JSON을 설정 파일에 쓰는 YAML로 변환합니다. 긴 숫자, 1.0 같은 소수 표기, 키 순서를 원문 그대로 유지합니다.', notes: ['yes나 01처럼 YAML이 다른 값으로 읽을 텍스트는 따옴표로 묶습니다.', 'JSONC와 JSON Lines도 변환할 수 있으며 주석은 제거됩니다.', 'YAML은 중복 키를 허용하지 않으므로 오류로 알려줍니다.'] },
+  },
+  'json-to-csv': {
+    en: { text: 'Turn a JSON array into CSV that opens in Excel or Google Sheets. Nested objects become dotted columns such as user.name.', notes: ['Objects do not need the same keys; missing values become empty cells.', 'Arrays inside a record stay in one cell as JSON.', 'Downloads include a byte order mark, so Excel shows Korean and other text correctly.'] },
+    ko: { text: 'JSON 배열을 엑셀이나 구글 시트에서 열 수 있는 CSV로 변환합니다. 중첩 객체는 user.name처럼 점으로 이은 열이 됩니다.', notes: ['객체마다 키가 달라도 되며, 없는 값은 빈 칸이 됩니다.', '레코드 안의 배열은 한 칸에 JSON으로 들어갑니다.', '다운로드한 파일에는 BOM이 있어 엑셀에서 한글이 깨지지 않습니다.'] },
+  },
+  'json-to-typescript': {
+    en: { text: 'Generate TypeScript interfaces from a JSON sample, such as an API response.', notes: ['Objects in the same array are merged, and keys that are not always there become optional.', 'Values of several types become a union, and equal interfaces are written once.', 'The types describe your sample only, so check fields that are null or empty in it.'] },
+    ko: { text: 'API 응답 같은 JSON 예시에서 TypeScript 인터페이스를 만듭니다.', notes: ['같은 배열의 객체를 하나로 합치고, 일부에만 있는 키는 선택 속성으로 만듭니다.', '여러 형식의 값은 유니언이 되고, 같은 인터페이스는 한 번만 씁니다.', '입력한 예시만 보고 만들므로 null이거나 비어 있는 필드는 확인이 필요합니다.'] },
+  },
+  'yaml-to-json': {
+    en: { text: 'Convert YAML to JSON with anchors and merge keys resolved.', notes: ['Several documents in one file become a JSON array.', 'Custom tags such as !Ref are removed with a warning, and comments are dropped.', 'Long numbers keep every digit.'] },
+    ko: { text: 'YAML을 JSON으로 변환합니다. 앵커와 병합 키도 풀어서 넣습니다.', notes: ['한 파일에 문서가 여러 개 있으면 JSON 배열이 됩니다.', '!Ref 같은 사용자 태그는 경고와 함께 제거되고 주석은 빠집니다.', '긴 숫자의 자릿수를 그대로 유지합니다.'] },
+  },
+  'csv-to-json': {
+    en: { text: 'Convert CSV or TSV to a JSON array with one object per row, named after the header.', notes: ['Unquoted numbers, true and false keep their type; quoted values stay text.', 'Leading zeros and long numbers are not changed, and an empty cell becomes null.', 'Rows with too many or too few values are reported.'] },
+    ko: { text: 'CSV나 TSV를 JSON 배열로 변환합니다. 각 행이 첫 행의 이름을 키로 쓰는 객체가 됩니다.', notes: ['따옴표 없는 숫자와 true, false는 형식을 유지하고, 따옴표로 묶은 값은 텍스트로 둡니다.', '앞자리 0과 긴 숫자는 바뀌지 않으며, 빈 칸은 null이 됩니다.', '값이 많거나 모자란 행을 알려줍니다.'] },
+  },
+  'csv-to-markdown': {
+    en: { text: 'Turn CSV or TSV into an aligned Markdown table for a README, an issue or a wiki.', notes: ['Vertical bars are escaped and line breaks become <br>.', 'Columns with Korean, Chinese or Japanese text are aligned too.', 'Cells copied from a spreadsheet can be pasted as they are.'] },
+    ko: { text: 'CSV나 TSV를 README, 이슈, 위키에 넣을 수 있는 Markdown 표로 변환합니다.', notes: ['세로줄은 이스케이프하고 줄 바꿈은 <br>로 바꿉니다.', '한글이 있는 열도 너비를 맞춥니다.', '스프레드시트에서 복사한 칸을 그대로 붙여 넣을 수 있습니다.'] },
+  },
+};
+
+export function getGuide(format: FormatId, locale: Locale, action?: Conversion): Guide & { title: string } {
+  if (action) {
+    const [from, to] = [getFormat(format).name, targetOf(action).name];
+    return { title: locale === 'ko' ? `${from} → ${to} 변환 안내` : `About converting ${from} to ${to}`, ...conversionGuides[`${format}-${action}`][locale] };
+  }
   const name = getFormat(format).name;
   return { title: locale === 'ko' ? `${name} 포매터 안내` : `About the ${name} formatter`, ...guides[format][locale] };
 }
 
-export function pageMeta({ locale, format }: Route): { title: string; description: string } {
+export function pageMeta({ locale, format, action }: Route): { title: string; description: string } {
   if (!format) {
     return locale === 'ko'
       ? { title: 'Beautify — 복잡한 데이터를 한눈에', description: 'JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown, CSV를 브라우저에서 정리하는 무료 오픈소스 도구입니다.' }
       : { title: 'Beautify — Make data make sense', description: 'Beautify JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown and CSV in your browser. Free, private and open source.' };
   }
   const name = getFormat(format).name;
+  if (action) {
+    const target = targetOf(action).name;
+    return {
+      title: locale === 'ko' ? `${name} ${target} 변환 — 온라인 ${name} → ${target} 변환기 | Beautify` : `${name} to ${target} Converter — Convert ${name} to ${target} online | Beautify`,
+      description: getGuide(format, locale, action).text,
+    };
+  }
   return {
     title: locale === 'ko' ? `${name} 포매터 — 온라인 ${name} 정리 | Beautify` : `${name} Formatter — Beautify ${name} online | Beautify`,
     description: guides[format][locale].text,
