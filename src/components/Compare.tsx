@@ -2,7 +2,7 @@ import { Check, CircleAlert, Clipboard, Diff, Link2, Pin, Trash2 } from 'lucide-
 import { useRef, useState, type Dispatch, type Ref, type SetStateAction, type UIEvent } from 'react';
 import { getFormat, type FormatId } from '../formats';
 import type { Locale, Translations } from '../i18n';
-import { countLines, formatBytes } from '../text';
+import { counted, countLines, formatBytes } from '../text';
 import { CodeView } from './CodeView';
 import { DiffView } from './DiffView';
 import { useCopy } from './useCopy';
@@ -50,7 +50,7 @@ export function Compare({ snapshots, setSnapshots, wrap, t, locale, sectionRef }
     <section className="compare-section" aria-labelledby="compare-heading" ref={sectionRef}>
       <div className="section-topline compare-topline">
         <div><span className="section-kicker">{t.compareKicker}</span><h2 id="compare-heading">{t.compare}</h2></div>
-        <span className="supported-count">{snapshots.length} {t.savedResults} <span className="count-dot" /></span>
+        <span className="supported-count">{counted(snapshots.length, t.savedResults)} <span className="count-dot" /></span>
       </div>
       <div className="compare-intro">
         <p>{t.compareDescription}</p>
@@ -83,7 +83,7 @@ export function Compare({ snapshots, setSnapshots, wrap, t, locale, sectionRef }
                   <button onClick={() => setSnapshots((current) => current.filter((other) => other.id !== item.id))} aria-label={`${t.removeResult} ${item.name}`} title={t.removeResult}><Trash2 size={16} /></button>
                 </div>
               </div>
-              <div className="snapshot-meta"><span className="snapshot-format">{getFormat(item.format).name}</span><span>{countLines(item.value)} {t.lines} <span className="meta-dot">·</span> {formatBytes(item.value)}</span></div>
+              <div className="snapshot-meta"><span className="snapshot-format">{getFormat(item.format).name}</span><span>{counted(countLines(item.value), t.lines)} <span className="meta-dot">·</span> {formatBytes(item.value)}</span></div>
               <CodeView value={item.value} format={item.format} wrap={wrap} label={item.name || item.defaultName}
                 scrollRef={(element) => { if (element) scrollers.current.set(item.id, element); else scrollers.current.delete(item.id); }}
                 onScroll={(event) => onScroll(item.id, event)} />

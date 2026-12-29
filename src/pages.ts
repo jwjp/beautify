@@ -28,11 +28,11 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
   json: {
     en: {
       text: 'Format, validate, minify, search and convert JSON. Only the whitespace changes: long numbers, decimals such as 1.0, key order and duplicate keys stay exactly as you wrote them.',
-      notes: ['JSONC keeps its comments, and JSON Lines is shown as one array.', 'The tree view searches keys and values and copies the path to any item.', 'Convert to YAML, or to CSV with nested objects as dotted columns.'],
+      notes: ['JSONC keeps its comments, and JSON Lines is shown as one array.', 'The tree view searches keys and values and copies the path to any item.', 'Convert to YAML, to CSV with nested objects as dotted columns, or to TypeScript types.'],
     },
     ko: {
       text: 'JSON을 정리하고 검사하며, 압축·검색·변환까지 할 수 있습니다. 공백만 바꾸므로 긴 숫자, 1.0 같은 소수 표기, 키 순서, 중복 키가 원문 그대로 유지됩니다.',
-      notes: ['JSONC는 주석을 유지하고, JSON Lines는 하나의 배열로 보여줍니다.', '트리 보기에서 키와 값을 검색하고 항목의 경로를 복사할 수 있습니다.', 'YAML로 변환하거나, 중첩 객체를 점으로 이은 열로 펼쳐 CSV로 변환합니다.'],
+      notes: ['JSONC는 주석을 유지하고, JSON Lines는 하나의 배열로 보여줍니다.', '트리 보기에서 키와 값을 검색하고 항목의 경로를 복사할 수 있습니다.', 'YAML, TypeScript 타입, 또는 중첩 객체를 점으로 이은 열로 펼친 CSV로 변환합니다.'],
     },
   },
   yaml: {
@@ -128,11 +128,11 @@ const guides: Record<FormatId, Record<Locale, Guide>> = {
   csv: {
     en: {
       text: 'Check CSV and TSV files, make their quoting consistent, or convert them to JSON or a Markdown table.',
-      notes: ['Commas, tabs, semicolons and vertical bars are recognized as delimiters and kept.', 'Rows with too many or too few values are reported with their line numbers.', 'In JSON, unquoted numbers and true or false keep their type, long numbers and leading zeros stay as written, and an empty cell becomes null.'],
+      notes: ['The table view shows the columns; commas, tabs, semicolons and vertical bars are recognized as delimiters.', 'Rows with too many or too few values are reported with their line numbers.', 'In JSON, unquoted numbers and true or false keep their type, long numbers and leading zeros stay as written, and an empty cell becomes null.'],
     },
     ko: {
       text: 'CSV와 TSV 파일을 검사하고 따옴표를 일정하게 정리하거나, JSON이나 Markdown 표로 변환합니다.',
-      notes: ['쉼표, 탭, 세미콜론, 세로줄을 구분자로 인식하고 그대로 유지합니다.', '값이 많거나 모자란 행을 줄 번호와 함께 알려줍니다.', 'JSON으로 바꿀 때 따옴표 없는 숫자와 true, false는 형식을 유지하고, 긴 숫자와 앞자리 0은 원문 그대로 두며, 빈 칸은 null이 됩니다.'],
+      notes: ['표 보기로 열을 맞춰 볼 수 있으며, 쉼표, 탭, 세미콜론, 세로줄을 구분자로 인식합니다.', '값이 많거나 모자란 행을 줄 번호와 함께 알려줍니다.', 'JSON으로 바꿀 때 따옴표 없는 숫자와 true, false는 형식을 유지하고, 긴 숫자와 앞자리 0은 원문 그대로 두며, 빈 칸은 null이 됩니다.'],
     },
   },
 };

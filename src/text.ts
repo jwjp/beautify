@@ -10,6 +10,9 @@ export function countLines(value: string): number {
   return lines;
 }
 
+/** Such as "1 line" and "2 lines". Korean nouns do not change. */
+export const counted = (count: number, noun: string) => `${count} ${count === 1 ? noun.replace(/s$/i, '') : noun}`;
+
 export type Match = { line: number; column: number; length: number };
 const MAX_MATCHES = 10_000;
 

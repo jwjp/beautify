@@ -115,6 +115,10 @@ async function runJson(request: FormatRequest): Promise<FormatResult> {
       const { jsonToCsv } = await import('./csv');
       return { output: jsonToCsv(root), format: 'csv', duplicates };
     }
+    case 'to-typescript': {
+      const { jsonToTypes } = await import('./types');
+      return { output: jsonToTypes(root, indent), format: 'typescript', duplicates };
+    }
     default:
       // Prettier keeps the comments. JSON Lines becomes a regular JSON array, which stays valid when indented.
       // Not every JSONC reader accepts trailing commas, so none are added.

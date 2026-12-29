@@ -1,25 +1,31 @@
-import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, Check, CheckCheck, CircleAlert, CircleCheck, Clipboard, Code2, Pin, Search, WrapText } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, ArrowUp, Braces, Check, CheckCheck, CircleAlert, CircleCheck, Clipboard, Code2, Pin, Search, Table2, WrapText } from 'lucide-react';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { getFormat, type FormatId } from '../formats';
 import type { FormatResult } from '../formatter';
 import type { Translations } from '../i18n';
+import type { Table } from '../csv';
 import type { JsonNode } from '../json';
-import { findMatches } from '../text';
+import { counted, findMatches } from '../text';
 import { CodeView } from './CodeView';
+import { CsvTable } from './CsvTable';
 import { JsonTree } from './JsonTree';
 import { useCopy } from './useCopy';
 
-export type View = 'code' | 'tree';
+/** `structure` is the tree of a JSON result and the table of a CSV result. */
+export type View = 'code' | 'structure';
 
-export function OutputPanel({ t, format, result, outputInfo, status, isFormatting, hasTree, tree, wrap, saveAs, onView, onWrap, onPin, onDownload, onCopyError }: {
+export function OutputPanel({ t, format, result, outputInfo, status, isFormatting, structure, tree, table, wrap, saveAs, onView, onWrap, onPin, onDownload, onCopyError }: {
   t: Translations; format: FormatId; result: FormatResult | null; outputInfo: { lines: number; size: string };
   status: 'ready' | 'success' | 'error'; isFormatting: boolean;
-  hasTree: boolean;
+  /** The other view that this result offers. */
+  structure: 'tree' | 'table' | null;
   /** Set while the tree is showing. */
   tree: JsonNode | null;
+  table: Table | null;
   wrap: boolean; saveAs: string;
   onView: (view: View) => void; onWrap: (wrap: boolean) => void; onPin: () => void; onDownload: () => void; onCopyError: (failed: boolean) => void;
 }) {
+  const structured = !!(tree ?? table);
   const { copied, copy } = useCopy(onCopyError);
   const output = result?.output ?? '';
   const [query, setQuery] = useState('');
@@ -41,10 +47,10 @@ export function OutputPanel({ t, format, result, outputInfo, status, isFormattin
       </div>
       <div className="output-tabs">
         <div className="tab-group">
-          <button className={tree ? '' : 'active'} aria-pressed={!tree} onClick={() => onView('code')}><Code2 size={14} />{t.code}</button>
-          {hasTree && <button className={tree ? 'active' : ''} aria-pressed={!!tree} onClick={() => onView('tree')}><Braces size={14} />{t.tree}</button>}
+          <button className={structured ? '' : 'active'} aria-pressed={!structured} onClick={() => onView('code')}><Code2 size={14} />{t.code}</button>
+          {structure && <button className={structured ? 'active' : ''} aria-pressed={structured} onClick={() => onView('structure')}>{structure === 'tree' ? <Braces size={14} /> : <Table2 size={14} />}{t[structure]}</button>}
         </div>
-        {result && !tree && <div className="code-find">
+        {result && !structured && <div className="code-find">
           <label className="tree-search"><Search size={13} aria-hidden="true" />
             <input value={query} placeholder={t.find} aria-label={t.find} spellCheck={false} onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); step(event.shiftKey ? -1 : 1); } else if (event.key === 'Escape') setQuery(''); }} />
@@ -58,6 +64,7 @@ export function OutputPanel({ t, format, result, outputInfo, status, isFormattin
       <div className="editor-body output-body">
         {!result ? <div className="empty-output"><div className="empty-icon"><Braces size={25} /></div><span>{isFormatting ? t.formatting : t.noOutput}</span></div>
           : tree ? <JsonTree root={tree} t={t} onCopyError={onCopyError} />
+            : table ? <CsvTable table={table} label={t.table} />
             : <CodeView value={output} format={result.format} wrap={wrap} label={t.code} target={matches[index] ?? null} />}
       </div>
       <div className="editor-footer">
@@ -65,7 +72,7 @@ export function OutputPanel({ t, format, result, outputInfo, status, isFormattin
           {status === 'error' ? <CircleAlert size={15} /> : status === 'success' ? <CircleCheck size={15} /> : <span className="status-dot" />}
           {isFormatting ? t.formatting : status === 'error' ? t.error : status === 'success' ? t.success : t.ready}
         </span>
-        <span className="editor-meta">{result ? `${outputInfo.lines} ${t.lines} · ${outputInfo.size}` : '—'}</span>
+        <span className="editor-meta">{result ? `${counted(outputInfo.lines, t.lines)} · ${outputInfo.size}` : '—'}</span>
       </div>
     </section>
   );

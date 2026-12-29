@@ -3,7 +3,7 @@ import { useMemo, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { encodings, type Encoding } from '../encoding';
 import { acceptedFiles } from '../formats';
 import type { Translations } from '../i18n';
-import { countLines, formatBytes } from '../text';
+import { counted, countLines, formatBytes } from '../text';
 
 export function InputPanel({ t, source, sample, encoding, isDragging, inputRef, onChange, onReplace, onOpen, onEncoding, onKeyDown, onPin }: {
   t: Translations; source: string; sample: string; isDragging: boolean; inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -32,7 +32,7 @@ export function InputPanel({ t, source, sample, encoding, isDragging, inputRef, 
         <button className="footer-action" onClick={() => fileRef.current?.click()}><Upload size={15} />{t.upload}</button>
         <input ref={fileRef} type="file" accept={acceptedFiles} hidden onChange={(event) => { onOpen(event.target.files?.[0]); event.target.value = ''; }} />
         {encoding && <label className="encoding">{t.encoding}<select value={encoding} onChange={(event) => onEncoding(event.target.value as Encoding)}>{encodings.map((item) => <option key={item} value={item}>{item.toUpperCase()}</option>)}</select></label>}
-        <span className="editor-meta">{sourceInfo.lines} {t.lines} <span>·</span> {sourceInfo.size}</span>
+        <span className="editor-meta">{counted(sourceInfo.lines, t.lines)} <span>·</span> {sourceInfo.size}</span>
       </div>
     </section>
   );

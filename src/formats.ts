@@ -6,7 +6,7 @@ export const lineWidths = [80, 100, 120] as const;
 export type LineWidth = (typeof lineWidths)[number];
 export const keywordCases = ['upper', 'lower', 'preserve'] as const;
 export type KeywordCase = (typeof keywordCases)[number];
-export type Action = 'format' | 'minify' | 'to-yaml' | 'to-csv' | 'to-json' | 'to-markdown';
+export type Action = 'format' | 'minify' | 'to-yaml' | 'to-csv' | 'to-json' | 'to-markdown' | 'to-typescript';
 
 type Variant = { id: string; name: string };
 
@@ -34,7 +34,7 @@ export const formats: readonly FormatDefinition[] = [
     id: 'json', name: 'JSON', extension: 'json', highlight: 'json',
     files: { json: 'json', webmanifest: 'json', jsonc: 'jsonc', jsonl: 'jsonl', ndjson: 'jsonl' },
     variants: [{ id: 'json', name: 'JSON' }, { id: 'jsonc', name: 'JSONC' }, { id: 'jsonl', name: 'JSON Lines' }],
-    actions: ['minify', 'to-yaml', 'to-csv'],
+    actions: ['minify', 'to-yaml', 'to-csv', 'to-typescript'],
     sample: '{"project":"beautify","version":"1.0.0","openSource":true,"features":["format","inspect","copy"],"settings":{"theme":"dark","indent":2},"contributors":[{"name":"Alex","role":"maintainer"},{"name":"Sam","role":"developer"}]}',
   },
   {

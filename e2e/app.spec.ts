@@ -145,7 +145,7 @@ test('finds differences and can ignore key order', async ({ page }) => {
     await page.getByRole('button', { name: 'Add to compare' }).click();
   }
   await page.getByRole('button', { name: 'Differences' }).click();
-  await expect(page.locator('.diff-bar')).toContainText(/[1-9] changes/);
+  await expect(page.locator('.diff-bar')).toContainText(/[1-9] change/);
   await page.getByLabel('Ignore key order').check();
   await expect(page.locator('.diff-bar')).toContainText('No differences');
 });
@@ -310,6 +310,22 @@ test('converts CSV and points out uneven rows', async ({ page }) => {
   await page.getByRole('button', { name: 'To Markdown' }).click();
   await expect(output(page)).toContainText('| 1   |');
   await expect(page.getByText('as many values as the header: Line 2')).toBeVisible();
+});
+
+test('shows CSV as a table', async ({ page }) => {
+  await page.goto('csv/');
+  await setLarge(page, `${Array.from({ length: 300 }, (_, i) => `c${i}`).join(',')}\n${Array.from({ length: 5000 }, (_, i) => `r${i}${',x'.repeat(299)}`).join('\n')}\nlast`);
+  await run(page);
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  const scroll = page.locator('.csv-scroll');
+  await expect(page.getByRole('columnheader', { name: 'c0', exact: true })).toBeVisible();
+  expect(await domSize(page)).toBeLessThan(3000);
+  await scroll.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect(page.getByRole('cell', { name: 'last' })).toBeInViewport();
+  await expect(page.getByRole('columnheader', { name: 'c0', exact: true })).toBeInViewport();
+  await expect(page.locator('.csv-row .missing').first()).toBeVisible();
+  await scroll.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
+  await expect(page.getByRole('columnheader', { name: 'c299' })).toBeInViewport();
 });
 
 test('remembers layout options but not the text', async ({ page }) => {

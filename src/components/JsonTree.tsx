@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Clipboard, Search
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { Translations } from '../i18n';
 import { decodeString, jsonPath, printJson, type JsonNode } from '../json';
-import { MAX_ROWS } from '../text';
+import { counted, MAX_ROWS } from '../text';
 import { useCopy } from './useCopy';
 
 const ROW_HEIGHT = 24;
@@ -184,7 +184,7 @@ export function JsonTree({ root, t, onCopyError }: { root: JsonNode; t: Translat
                 <button className="tree-label" ref={(element) => { if (element && focusNext.current === node) { focusNext.current = null; element.focus({ preventScroll: true }); } }} onClick={() => setSelected(node)} aria-pressed={selected === node}>
                   {label !== null && <><span className="tree-key">{shorten(label)}</span><span className="tree-colon">:</span></>}
                   {branch
-                    ? <><span className="tree-bracket">{start}{closed ? `…${end}` : ''}</span><span className="tree-preview">{node.children.length} {node.type === 'array' ? t.items : t.keys}</span></>
+                    ? <><span className="tree-bracket">{start}{closed ? `…${end}` : ''}</span><span className="tree-preview">{counted(node.children.length, node.type === 'array' ? t.items : t.keys)}</span></>
                     : <span className={`tree-value type-${node.type}`}>{shorten(node.raw)}</span>}
                 </button>
               </div>
