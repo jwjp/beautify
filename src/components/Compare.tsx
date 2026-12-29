@@ -1,13 +1,13 @@
 import { Check, CircleAlert, Clipboard, Diff, Link2, Pin, Trash2 } from 'lucide-react';
 import { useRef, useState, type Dispatch, type Ref, type SetStateAction, type UIEvent } from 'react';
-import { formatLabel, type OutputFormat } from '../formats';
+import { getFormat, type FormatId } from '../formats';
 import type { Locale, Translations } from '../i18n';
 import { countLines, formatBytes } from '../text';
 import { CodeView } from './CodeView';
 import { DiffView } from './DiffView';
 import { useCopy } from './useCopy';
 
-export type Snapshot = { id: number; name: string; defaultName: string; format: OutputFormat; value: string; lines?: boolean };
+export type Snapshot = { id: number; name: string; defaultName: string; format: FormatId; value: string; lines?: boolean };
 
 export function Compare({ snapshots, setSnapshots, wrap, t, locale, sectionRef }: {
   snapshots: Snapshot[]; setSnapshots: Dispatch<SetStateAction<Snapshot[]>>; wrap: boolean; t: Translations; locale: Locale; sectionRef: Ref<HTMLElement>;
@@ -83,7 +83,7 @@ export function Compare({ snapshots, setSnapshots, wrap, t, locale, sectionRef }
                   <button onClick={() => setSnapshots((current) => current.filter((other) => other.id !== item.id))} aria-label={`${t.removeResult} ${item.name}`} title={t.removeResult}><Trash2 size={16} /></button>
                 </div>
               </div>
-              <div className="snapshot-meta"><span className="snapshot-format">{formatLabel(item.format)}</span><span>{countLines(item.value)} {t.lines} <span className="meta-dot">·</span> {formatBytes(item.value)}</span></div>
+              <div className="snapshot-meta"><span className="snapshot-format">{getFormat(item.format).name}</span><span>{countLines(item.value)} {t.lines} <span className="meta-dot">·</span> {formatBytes(item.value)}</span></div>
               <CodeView value={item.value} format={item.format} wrap={wrap} label={item.name || item.defaultName}
                 scrollRef={(element) => { if (element) scrollers.current.set(item.id, element); else scrollers.current.delete(item.id); }}
                 onScroll={(event) => onScroll(item.id, event)} />

@@ -1,5 +1,6 @@
 import hljs from 'highlight.js/lib/core';
 import css from 'highlight.js/lib/languages/css';
+import graphql from 'highlight.js/lib/languages/graphql';
 import javascript from 'highlight.js/lib/languages/javascript';
 import json from 'highlight.js/lib/languages/json';
 import markdown from 'highlight.js/lib/languages/markdown';
@@ -7,9 +8,9 @@ import sql from 'highlight.js/lib/languages/sql';
 import typescript from 'highlight.js/lib/languages/typescript';
 import xml from 'highlight.js/lib/languages/xml';
 import yaml from 'highlight.js/lib/languages/yaml';
-import { getFormat, type OutputFormat } from './formats';
+import { getFormat, type FormatId } from './formats';
 
-for (const [name, language] of Object.entries({ css, javascript, json, markdown, sql, typescript, xml, yaml })) {
+for (const [name, language] of Object.entries({ css, graphql, javascript, json, markdown, sql, typescript, xml, yaml })) {
   hljs.registerLanguage(name, language);
 }
 
@@ -26,7 +27,8 @@ export function splitHighlighted(html: string): string[] {
 }
 
 /** highlight.js escapes the input, so the returned HTML only contains its own spans. */
-export function highlightLines(text: string, format: OutputFormat): string[] | null {
-  if (format === 'csv') return null;
-  return splitHighlighted(hljs.highlight(text, { language: getFormat(format).highlight, ignoreIllegals: true }).value);
+export function highlightLines(text: string, format: FormatId): string[] | null {
+  const language = getFormat(format).highlight;
+  if (!language) return null;
+  return splitHighlighted(hljs.highlight(text, { language, ignoreIllegals: true }).value);
 }

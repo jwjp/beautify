@@ -38,6 +38,7 @@ export function Messages({ t, locale, problem, notice, result, tree, lines, onSh
     {notice && <div className="error-banner" role="alert"><CircleAlert size={17} /><span>{t[notice]}</span></div>}
     {result && result.duplicates.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.duplicates} {result.duplicates.map((item) => `"${item.key}" (${lineLabel(item.line)})`).join(', ')}</span></div>}
     {result?.droppedTags && result.droppedTags.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.droppedTags} {result.droppedTags.map((item) => `${item.key} (${lineLabel(item.line)})`).join(', ')}</span></div>}
+    {result?.unevenRows && result.unevenRows.length > 0 && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.unevenRows} {result.unevenRows.map(lineLabel).join(', ')}</span></div>}
     {result && !tree && !canHighlight(result.output, result.format) && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.noHighlight}</span></div>}
     {result && !tree && lines > MAX_ROWS && <div className="warning-banner" role="status"><TriangleAlert size={17} /><span>{t.cutRows}</span></div>}
     </>

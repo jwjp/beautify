@@ -1,7 +1,7 @@
 {
   "name": "Beautify",
   "short_name": "Beautify",
-  "description": "Format JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, SQL and Markdown in your browser.",
+  "description": "Format JSON, YAML, XML, HTML, CSS, JavaScript, TypeScript, GraphQL, SQL, Markdown and CSV in your browser.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

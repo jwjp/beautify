@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { ArrowRight, Braces, Code2, Database, FileCode2, FileText, Grip, LockKeyhole, Palette } from 'lucide-react';
+import { ArrowRight, Braces, Code2, Database, FileCode2, FileText, Grip, LockKeyhole, Palette, Table2, Waypoints } from 'lucide-react';
 import { Compare, type Snapshot } from './components/Compare';
 import { InputPanel } from './components/InputPanel';
 import { Footer, Header } from './components/Layout';
@@ -10,11 +10,12 @@ import { base, PageLink } from './components/PageLink';
 import { suggestFormat, type Guess } from './detect';
 import { decodeBytes, detectEncoding, type Encoding } from './encoding';
 import type { InputError } from './errors';
-import { defaultVariant, downloadName, formatFromFilename, formatLabel, formats, getFormat, type Action, type FormatId, type IndentSize, type KeywordCase, type LineWidth, type OutputFormat } from './formats';
+import { defaultVariant, downloadName, formatFromFilename, formats, getFormat, type Action, type FormatId, type IndentSize, type KeywordCase, type LineWidth } from './formats';
 import type { FormatResult } from './formatter';
 import { translations, type Locale, type TranslationKey } from './i18n';
 import { parseJson, printJson } from './json';
 import { getGuide, pageMeta, routePath, type Route } from './pages';
+import { loadPreferences, savePreferences } from './preferences';
 import { CancelledError, cancelFormat, runFormat } from './tasks';
 import { countLines, formatBytes } from './text';
 
@@ -23,11 +24,11 @@ const LOCALE_KEY = 'beautify-locale';
 
 const formatIcons: Record<FormatId, typeof Braces> = {
   json: Braces, yaml: Grip, xml: Code2, html: FileCode2, css: Palette,
-  javascript: FileCode2, typescript: FileCode2, sql: Database, markdown: FileText,
+  javascript: FileCode2, typescript: FileCode2, graphql: Waypoints, sql: Database, markdown: FileText, csv: Table2,
 };
 
-const initialResult = (format: FormatId): FormatResult | null =>
-  format === 'json' ? { output: printJson(parseJson(getFormat('json').sample).root), format: 'json', extension: 'json', duplicates: [] } : null;
+const initialResult = (format: FormatId, indent: IndentSize = 2): FormatResult | null =>
+  format === 'json' ? { output: printJson(parseJson(getFormat('json').sample).root, { indent }), format: 'json', extension: 'json', duplicates: [] } : null;
 
 /** `earlyInput` is text that was entered before the script of a static page had loaded. */
 function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: string }) {
@@ -78,6 +79,21 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     document.documentElement.lang = locale;
     document.title = pageMeta(route).title;
   }, [route, locale]);
+
+  // Static pages are rendered with the defaults, so the saved choices are applied after hydration.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) savePreferences({ indent, width, keywordCase, wrap, sql: variants.sql ?? defaultVariant('sql') });
+  }, [indent, width, keywordCase, wrap, variants.sql]);
+  useEffect(() => {
+    const saved = loadPreferences();
+    if (saved.indent) { setIndent(saved.indent); setResult(initialResult(format, saved.indent)); }
+    if (saved.width) setWidth(saved.width);
+    if (saved.keywordCase) setKeywordCase(saved.keywordCase);
+    if (saved.wrap) setWrap(true);
+    if (saved.sql) setVariants((current) => ({ ...current, sql: saved.sql }));
+    restored.current = true;
+  }, []);
 
   useEffect(() => { if (earlyInput !== undefined) updateSource(earlyInput); }, []);
 
@@ -264,7 +280,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function addToCompare(label: string, value: string, valueFormat: OutputFormat, lines: boolean) {
+  function addToCompare(label: string, value: string, valueFormat: FormatId, lines: boolean) {
     const id = nextSnapshotId.current++;
     setSnapshots((current) => {
       let number = 1;
@@ -306,7 +322,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
               onPin={() => addToCompare(`${definition.name} ${t.inputLabel}`, source.replace(/\r\n?/g, '\n'), format, variant === 'jsonl')} />
             <OutputPanel t={t} format={format} result={result} outputInfo={outputInfo} status={status} isFormatting={isFormatting}
               hasTree={hasTree} tree={tree} wrap={wrap} saveAs={saveAs}
-              onView={setView} onWrap={setWrap} onPin={() => { if (result) addToCompare(formatLabel(result.format), output, result.format, result.extension === 'jsonl'); }} onDownload={downloadOutput} onCopyError={onCopyError} />
+              onView={setView} onWrap={setWrap} onPin={() => { if (result) addToCompare(getFormat(result.format).name, output, result.format, result.extension === 'jsonl'); }} onDownload={downloadOutput} onCopyError={onCopyError} />
           </div>
 
           {guess && <Suggestion guess={guess} t={t} onAccept={() => acceptGuess(guess)} />}

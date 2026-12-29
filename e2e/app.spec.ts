@@ -296,6 +296,36 @@ test('keeps the file name and warns about YAML tags', async ({ page }) => {
   expect(await download()).toBe('stack.json');
 });
 
+test('converts CSV and points out uneven rows', async ({ page }) => {
+  await page.goto('json/');
+  await input(page).fill('id,name,zip\n1,Kim,007\n2,Lee');
+  await expect(page.locator('.hint-banner')).toHaveCount(0);
+  await input(page).fill('id,name,zip\n1,Kim,007\n2,Lee,010');
+  await page.getByRole('button', { name: 'Switch and format' }).click();
+  await expect(page).toHaveURL(/\/csv\/$/);
+  await expect(output(page)).toContainText('1,Kim,007');
+  await page.getByRole('button', { name: 'To JSON' }).click();
+  await expect(output(page)).toContainText('"zip": "007"');
+  await input(page).fill('id,name\n1');
+  await page.getByRole('button', { name: 'To Markdown' }).click();
+  await expect(output(page)).toContainText('| 1   |');
+  await expect(page.getByText('as many values as the header: Line 2')).toBeVisible();
+});
+
+test('remembers layout options but not the text', async ({ page }) => {
+  await page.goto('sql/');
+  await page.getByLabel('Type').selectOption('mysql');
+  await page.getByLabel('Indent').selectOption('4');
+  await page.getByLabel('Keywords').selectOption('lower');
+  await input(page).fill('select 1');
+  await page.goto('sql/');
+  await expect(page.getByLabel('Type')).toHaveValue('mysql');
+  await expect(page.getByLabel('Keywords')).toHaveValue('lower');
+  await expect(input(page)).not.toHaveValue('select 1');
+  await page.goto('json/');
+  await expect(output(page).locator('.code-line').nth(1).locator('code')).toHaveText('    "project": "beautify",');
+});
+
 test('has a static page for every format and language', async ({ page, request, browser }) => {
   const html = await (await request.get('ko/sql/')).text();
   expect(html).toContain('<html lang="ko">');
