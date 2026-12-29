@@ -15,7 +15,7 @@ import { defaultVariant, downloadName, formatFromFilename, formats, getFormat, t
 import type { FormatResult } from './formatter';
 import { translations, type Locale, type TranslationKey } from './i18n';
 import { parseJson, printJson } from './json';
-import { getGuide, pageMeta, routePath, type Route } from './pages';
+import { conversions, getGuide, pageMeta, routePath, targetOf, type Conversion, type Route } from './pages';
 import { loadPreferences, savePreferences } from './preferences';
 import { CancelledError, cancelFormat, runFormat } from './tasks';
 import { countLines, formatBytes } from './text';
@@ -28,20 +28,21 @@ const formatIcons: Record<FormatId, typeof Braces> = {
   javascript: FileCode2, typescript: FileCode2, graphql: Waypoints, sql: Database, markdown: FileText, csv: Table2,
 };
 
-const initialResult = (format: FormatId, indent: IndentSize = 2): FormatResult | null =>
-  format === 'json' ? { output: printJson(parseJson(getFormat('json').sample).root, { indent }), format: 'json', extension: 'json', duplicates: [] } : null;
+const initialResult = ({ format, action }: Route, indent: IndentSize = 2): FormatResult | null =>
+  (format ?? 'json') === 'json' && !action ? { output: printJson(parseJson(getFormat('json').sample).root, { indent }), format: 'json', extension: 'json', duplicates: [] } : null;
 
 /** `earlyInput` is text that was entered before the script of a static page had loaded. */
 function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: string }) {
   const [route, setRoute] = useState(initialRoute);
   const { locale } = route;
   const format = route.format ?? 'json';
+  const main: Action = route.action ?? 'format';
   const definition = getFormat(format);
   const t = translations[locale];
 
   const [source, setSource] = useState(definition.sample);
-  const [result, setResult] = useState(() => initialResult(format));
-  const [lastAction, setLastAction] = useState<Action>('format');
+  const [result, setResult] = useState(() => initialResult(route));
+  const [lastAction, setLastAction] = useState<Action>(main);
   const [variants, setVariants] = useState<Partial<Record<FormatId, string>>>({});
   const [indent, setIndent] = useState<IndentSize>(2);
   const [sortKeys, setSortKeys] = useState(false);
@@ -69,7 +70,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   const saveAs = downloadName(fileName, result?.format ?? format, result?.extension);
   const status = problem ? 'error' : result ? 'success' : 'ready';
   const outputInfo = useMemo(() => ({ lines: countLines(output), size: formatBytes(output) }), [output]);
-  const guide = getGuide(format, locale);
+  const guide = getGuide(format, locale, route.action);
   // Minified JSON Lines is the one JSON result that is not a single document.
   const structure = result?.format === 'json' && result.extension !== 'jsonl' ? 'tree' : result?.format === 'csv' ? 'table' : null;
   const tree = useMemo(() => {
@@ -90,7 +91,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   }, [indent, width, keywordCase, wrap, variants.sql]);
   useEffect(() => {
     const saved = loadPreferences();
-    if (saved.indent) { setIndent(saved.indent); setResult(initialResult(format, saved.indent)); }
+    if (saved.indent) { setIndent(saved.indent); setResult(initialResult(initialRoute, saved.indent)); }
     if (saved.width) setWidth(saved.width);
     if (saved.keywordCase) setKeywordCase(saved.keywordCase);
     if (saved.wrap) setWrap(true);
@@ -150,19 +151,19 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
     setFileName(null);
   }
 
-  function selectFormat(next: FormatId) {
+  function openPage(next: FormatId, action?: Conversion) {
+    if (next !== format || action !== route.action) resetResult();
     if (next !== format) {
-      resetResult();
       if (source === definition.sample || !source.trim()) { setSource(getFormat(next).sample); setFile(null); setFileName(null); }
     }
-    navigate({ ...route, format: next });
+    navigate({ locale, format: next, action });
   }
 
   /** Switches to the suggested format, keeping the text, and formats it. */
   function acceptGuess({ format: next, variant: nextVariant }: Guess) {
     resetResult();
     if (nextVariant) setVariants((current) => ({ ...current, [next]: nextVariant }));
-    if (next !== format) navigate({ ...route, format: next });
+    if (next !== format) navigate({ locale, format: next });
     void run('format', { variant: nextVariant ?? variants[next] ?? defaultVariant(next) }, next);
   }
 
@@ -209,7 +210,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
-      void run('format');
+      void run(main);
     }
   }
 
@@ -224,7 +225,8 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
       setFile({ bytes, encoding });
       setFileName(opened.name);
       if (inferred) {
-        navigate({ ...route, format: inferred.format });
+        if (inferred.format !== format) navigate({ locale, format: inferred.format });
+        else if (!route.format) navigate({ locale, format });
         if (inferred.variant) setVariants((current) => ({ ...current, [inferred.format]: inferred.variant! }));
       }
       inputRef.current?.focus();
@@ -308,8 +310,8 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
 
       <main id="top">
         <section className="hero">
-          <h1>{route.format ? <>{definition.name} {t.heroFormatA} <span>{t.heroFormatB}</span></> : <>{t.heroTitleA} <span>{t.heroTitleB}</span></>}</h1>
-          <p>{t.heroText}</p>
+          <h1>{route.action ? <>{definition.name} → {targetOf(route.action).name} {t.converter} <span>{t.heroFormatB}</span></> : route.format ? <>{definition.name} {t.heroFormatA} <span>{t.heroFormatB}</span></> : <>{t.heroTitleA} <span>{t.heroTitleB}</span></>}</h1>
+          <p>{route.action ? guide.text : t.heroText}</p>
           <div className="privacy-pill"><LockKeyhole size={15} /><strong>{t.privacy}</strong><span className="pill-separator" />{t.privacyDetail}</div>
         </section>
 
@@ -321,7 +323,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
             <nav className="format-list" ref={formatListRef} aria-label={t.formats}>
               {formats.map((item) => {
                 const Icon = formatIcons[item.id];
-                return <PageLink key={item.id} to={{ locale, format: item.id }} onOpen={() => selectFormat(item.id)} className={`format-button ${format === item.id ? 'active' : ''}`} aria-current={format === item.id ? 'true' : undefined}>
+                return <PageLink key={item.id} to={{ locale, format: item.id }} onOpen={() => openPage(item.id)} className={`format-button ${format === item.id ? 'active' : ''}`} aria-current={format === item.id ? 'true' : undefined}>
                   <Icon size={17} strokeWidth={1.9} /><span>{item.name}</span>
                 </PageLink>;
               })}
@@ -340,7 +342,7 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
           {guess && <Suggestion guess={guess} t={t} onAccept={() => acceptGuess(guess)} />}
           <Messages t={t} locale={locale} problem={problem} notice={notice} result={result} tree={!!(tree ?? table)} lines={outputInfo.lines} onShowLine={showLine} />
 
-          <OptionsBar t={t} definition={definition} options={{ variant, indent, sortKeys, width, keywordCase }} isFormatting={isFormatting} pinned={snapshots.length}
+          <OptionsBar t={t} definition={definition} main={main} options={{ variant, indent, sortKeys, width, keywordCase }} isFormatting={isFormatting} pinned={snapshots.length}
             onOption={changeOption} onRun={(action) => void run(action)} onCancel={cancel}
             onShowPinned={() => compareRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
           <p className="file-hint">{t.fileHint} {Object.keys(definition.files).map((extension) => `.${extension}`).join(', ')}</p>
@@ -352,6 +354,10 @@ function App({ route: initialRoute, earlyInput }: { route: Route; earlyInput?: s
           <h2 id="guide-heading">{guide.title}</h2>
           <p>{guide.text}</p>
           <ul>{guide.notes.map((note) => <li key={note}>{note}</li>)}</ul>
+          <nav className="conversion-links" aria-label={t.conversions}><strong>{t.conversions}</strong>
+            {conversions.map((item) => <PageLink key={`${item.format}-${item.action}`} to={{ locale, ...item }} aria-current={format === item.format && route.action === item.action ? 'true' : undefined}
+              onOpen={() => { openPage(item.format, item.action); window.scrollTo({ top: 0 }); }}>{getFormat(item.format).name} → {targetOf(item.action).name}</PageLink>)}
+          </nav>
         </section>
       </main>
 

@@ -366,7 +366,7 @@ test('has a static page for every format and language', async ({ page, request, 
   expect(html).toContain('<link rel="canonical" href="https://jiwon.io/beautify/ko/sql/" />');
   expect(html).toContain('SQL 포매터 안내');
   await page.goto('ko/sql/');
-  await page.getByRole('link', { name: 'YAML' }).click();
+  await page.getByRole('link', { name: 'YAML', exact: true }).click();
   await expect(page).toHaveURL(/\/ko\/yaml\/$/);
   await expect(page).toHaveTitle(/YAML 포매터/);
   await page.getByRole('link', { name: 'EN', exact: true }).click();
@@ -377,6 +377,27 @@ test('has a static page for every format and language', async ({ page, request, 
   await page2.goto('http://127.0.0.1:4173/beautify/xml/');
   await expect(page2.getByRole('heading', { level: 1 })).toContainText('XML formatter');
   await plain.close();
+});
+
+test('has a page for every conversion', async ({ page, request }) => {
+  const html = await (await request.get('ko/csv-to-json/')).text();
+  expect(html).toContain('<link rel="canonical" href="https://jiwon.io/beautify/ko/csv-to-json/" />');
+  expect(await (await request.get('sitemap.xml')).text()).toContain('/beautify/json-to-csv/<');
+  await page.goto('yaml-to-json/');
+  await input(page).fill('a: 1');
+  await input(page).press('ControlOrMeta+Enter');
+  await expect(output(page)).toContainText('"a": 1');
+  await page.getByRole('link', { name: 'JSON → CSV' }).click();
+  await expect(page).toHaveURL(/\/json-to-csv\/$/);
+  await expect(page).toHaveTitle(/^JSON to CSV Converter/);
+  await page.getByRole('link', { name: '한국어' }).click();
+  await expect(page).toHaveURL(/\/ko\/json-to-csv\/$/);
+  await page.getByRole('textbox', { name: '입력' }).fill('[{"a":1}]');
+  await page.getByRole('button', { name: 'CSV로 변환' }).click();
+  await expect(output(page).locator('.code-line')).toHaveCount(2);
+  await page.getByRole('link', { name: 'JSON', exact: true }).click();
+  await expect(page).toHaveURL(/\/ko\/json\/$/);
+  await expect(page.getByRole('textbox', { name: '입력' })).toHaveValue('[{"a":1}]');
 });
 
 test('remembers Korean on the home page only', async ({ page }) => {
@@ -416,5 +437,5 @@ test('shows the editor on the first phone screen', async ({ page }) => {
   expect((await input(page).boundingBox())!.y).toBeLessThan(480);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
   await page.goto('csv/');
-  await expect(page.getByRole('link', { name: 'CSV' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'CSV', exact: true })).toBeInViewport({ ratio: 1 });
 });

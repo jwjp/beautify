@@ -4,8 +4,11 @@ import type { Translations } from '../i18n';
 
 export type Options = { variant: string; indent: IndentSize; sortKeys: boolean; width: LineWidth; keywordCase: KeywordCase };
 
-export function OptionsBar({ t, definition, options, isFormatting, pinned, onOption, onRun, onCancel, onShowPinned }: {
-  t: Translations; definition: FormatDefinition; options: Options; isFormatting: boolean; pinned: number;
+export function OptionsBar({ t, definition, main, options, isFormatting, pinned, onOption, onRun, onCancel, onShowPinned }: {
+  t: Translations; definition: FormatDefinition;
+  /** The action of the large button; the others are next to it. */
+  main: Action;
+  options: Options; isFormatting: boolean; pinned: number;
   onOption: (changes: Partial<Options>) => void; onRun: (action: Action) => void; onCancel: () => void; onShowPinned: () => void;
 }) {
   const { variant, indent, sortKeys, width, keywordCase } = options;
@@ -25,8 +28,8 @@ export function OptionsBar({ t, definition, options, isFormatting, pinned, onOpt
       <div className="action-buttons">
         {pinned > 0 && <button className="comparison-jump" onClick={() => onShowPinned()}><Pin size={15} />{t.compare} <span>{pinned}</span></button>}
         {isFormatting ? <button className="secondary-button" onClick={onCancel}><X size={15} />{t.cancel}</button>
-          : definition.actions.map((action) => <button key={action} className="secondary-button" onClick={() => onRun(action)}>{t[action]}</button>)}
-        <button className="primary-button" onClick={() => onRun('format')} disabled={isFormatting}><Sparkles size={17} />{isFormatting ? t.formatting : t.format}<ArrowRight size={17} /></button>
+          : (['format', ...definition.actions] as const).filter((action) => action !== main).map((action) => <button key={action} className="secondary-button" onClick={() => onRun(action)}>{t[action]}</button>)}
+        <button className="primary-button" onClick={() => onRun(main)} disabled={isFormatting}><Sparkles size={17} />{isFormatting ? t.formatting : t[main]}<ArrowRight size={17} /></button>
       </div>
     </div>
   );
