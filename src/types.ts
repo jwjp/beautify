@@ -1,4 +1,5 @@
 /** Writes TypeScript types for a JSON value. Objects in the same array are merged into one type. */
+import { InputError } from './errors';
 import { decodeString, type JsonNode } from './json';
 import { indentUnit } from './text';
 
@@ -11,12 +12,16 @@ type Shape = {
   items: Shape | null;
 };
 
+/** The functions below call themselves for every level. */
+const MAX_DEPTH = 500;
+
 const empty = (): Shape => ({ scalars: new Set(), objects: 0, keys: new Map(), items: null });
 
-function add(shape: Shape, node: JsonNode) {
+function add(shape: Shape, node: JsonNode, depth = 0) {
+  if (depth > MAX_DEPTH) throw new InputError(`Nesting deeper than ${MAX_DEPTH} levels is not supported`);
   if (node.type === 'array') {
     shape.items ??= empty();
-    for (const child of node.children) add(shape.items, child);
+    for (const child of node.children) add(shape.items, child, depth + 1);
   } else if (node.type === 'object') {
     shape.objects++;
     // The last value of a repeated key wins, as in JSON.parse.
@@ -25,7 +30,7 @@ function add(shape: Shape, node: JsonNode) {
       let entry = shape.keys.get(key);
       if (!entry) shape.keys.set(key, entry = { shape: empty(), count: 0 });
       entry.count++;
-      add(entry.shape, child);
+      add(entry.shape, child, depth + 1);
     }
   } else shape.scalars.add(node.type);
 }
@@ -37,7 +42,9 @@ function typeName(key: string): string {
 
 /** "users" holds a "User" and "categories" a "Category". */
 const itemName = (name: string) => {
+  if (/(?:^|[a-z])(?:news|series)$/i.test(name)) return `${name}Item`;
   if (/[^s]ies$/.test(name)) return name.replace(/ies$/, 'y');
+  if (/(?:ss|tatus|x|sh|tch)es$/i.test(name)) return name.slice(0, -2);
   return /[^su]s$/.test(name) ? name.slice(0, -1) : `${name}Item`;
 };
 

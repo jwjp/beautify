@@ -150,6 +150,12 @@ export interface Category {
     expect(await types('{"a":{"p":{"x":1}},"b":{"p":{"x":"1"}},"c":{"p":{"x":2}}}')).toBe('export interface Root {\n  a: A;\n  b: B;\n  c: A;\n}\n\nexport interface A {\n  p: P;\n}\n\nexport interface P {\n  x: number;\n}\n\nexport interface B {\n  p: P2;\n}\n\nexport interface P2 {\n  x: string;\n}');
   });
 
+  it('finds the singular of common endings', async () => {
+    const output = await types(JSON.stringify(Object.fromEntries(['addresses', 'statuses', 'boxes', 'causes', 'news', 'series', 'status'].map((name) => [name, [{ [name]: 1 }]]))));
+    for (const name of ['Address', 'Status', 'Box', 'Cause', 'NewsItem', 'SeriesItem', 'StatusItem']) expect(output).toContain(`interface ${name} {`);
+    await expect(types('['.repeat(1000) + ']'.repeat(1000))).rejects.toThrow('Nesting deeper than 500');
+  });
+
   it('writes valid TypeScript for other roots and odd keys', async () => {
     expect(await types('[{"a":1},{"a":null}]')).toBe('export type Root = RootItem[];\n\nexport interface RootItem {\n  a: number | null;\n}');
     expect(await types('{"a":1}\n{"b":2}', { variant: 'jsonl' })).toContain('a?: number;');
@@ -180,6 +186,15 @@ describe('CSV', () => {
     expect(JSON.parse(result.output)[2]).toEqual({ a: 3, 'column 2': 2, 'column 4': 4 });
   });
 
+  it('reads quotes after a space and the delimiter line of Excel', async () => {
+    expect(await csv('a, "b, c"\n1, "2, ""3""" , 4')).toBe('a,"b, c"\n1,"2, ""3"""," 4"');
+    expect(await csv('a, "b" c\n1,2')).toBe('a," ""b"" c"\n1,2');
+    expect(await run('sep=;\na,x;b\n1;2;3', 'csv')).toMatchObject({ output: 'sep=;\na,x;b\n1;2;3', unevenRows: [3] });
+    const start = performance.now();
+    await csv(' "a" x,'.repeat(20_000));
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
   it('writes an aligned Markdown table', async () => {
     expect(await csv('name,n\n한글,"a|b\nc"', { action: 'to-markdown' })).toBe('| name | n         |\n| ---- | --------- |\n| 한글 | a\\|b<br>c |');
   });
@@ -197,6 +212,11 @@ describe('CSV', () => {
 });
 
 describe('other formats', () => {
+  it('reads XML after blank lines and keeps error lines right', async () => {
+    expect(await text('\n\n <?xml version="1.0"?><a/>', 'xml')).toBe('<?xml version="1.0"?>\n<a/>');
+    await expect(run('\n\n<?xml version="1.0"?>\n<a>\n<b></a>', 'xml')).rejects.toMatchObject({ line: 5 });
+  });
+
   it('minifies XML without touching text', async () => {
     expect(await text('<?xml version="1.0"?>\n<a>\n  <!-- c -->\n  <b x="1"\n y="2"> t </b>\n  <c/>\n</a>', 'xml', { action: 'minify' })).toBe('<?xml version="1.0"?><a><!-- c --><b x="1" y="2"> t </b><c/></a>');
   });
@@ -364,7 +384,7 @@ describe('Korean error messages', () => {
     ['{"a":1,"a":2}', 'json', { action: 'to-yaml' }], ['{"a.b":1,"a":{"b":2}}', 'json', { action: 'to-csv' }],
     ['a: .inf', 'yaml', { action: 'to-json' }], ['a: &a [*a]', 'yaml', { action: 'to-json' }], ['? [a]\n: 1', 'yaml', { action: 'to-json' }],
     ['a: !!binary aGk=', 'yaml', { action: 'to-json' }], ['<<: 1', 'yaml', { action: 'to-json' }], ['a: 1\na: 2', 'yaml', { action: 'to-json' }],
-    ['a,"b', 'csv', {}], ['"a"b,c', 'csv', {}], ['a: {{ b }}', 'yaml', {}], ['<a b=1/>', 'xml', {}], ['<a b="1" b="2"/>', 'xml', {}], ['<a b="1"c="2"/>', 'xml', {}], ['<a b/>', 'xml', {}], ['</a>', 'xml', {}],
+    ['a,"b', 'csv', {}], ['"a"b,c', 'csv', {}], ['a: {{ b }}', 'yaml', {}], ['a: {{ b }}', 'yaml', { action: 'to-json' }], ['a: *b', 'yaml', { action: 'to-json' }], ['<a b=1/>', 'xml', {}], ['<a b="1" b="2"/>', 'xml', {}], ['<a b="1"c="2"/>', 'xml', {}], ['<a b/>', 'xml', {}], ['</a>', 'xml', {}],
     ['<a/> x', 'xml', {}], ['x', 'xml', {}], ['<!-- x -->', 'xml', {}], ['<a/><?xml version="1.0"?>', 'xml', {}], ['<div></b></div>', 'html', {}],
     ['<a><b></a>', 'xml', {}], ['<a/><b/>', 'xml', {}], ['select (', 'sql', {}], ['select [a]]', 'sql', {}], ['DELIMITER //', 'sql', {}], ['const a=;', 'javascript', {}],
   ] as [string, FormatId, Partial<FormatRequest>][])('translates the error for %j', async (source, format, options) => {

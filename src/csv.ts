@@ -8,7 +8,10 @@ type Delimiter = (typeof delimiters)[number];
 /** `quoted` cells are always text, even when they look like a number. */
 type Cell = { text: string; quoted: boolean };
 type Row = { cells: Cell[]; line: number };
-export type Table = { header: Cell[]; rows: Row[]; delimiter: Delimiter; uneven: number[] };
+export type Table = { header: Cell[]; rows: Row[]; delimiter: Delimiter; uneven: number[];
+  /** The "sep=;" line that tells Excel the delimiter, with its line break. */
+  directive: string;
+};
 
 /** The delimiter that appears most often in the first row, outside quotes. */
 function findDelimiter(text: string): Delimiter {
@@ -24,14 +27,19 @@ function findDelimiter(text: string): Delimiter {
 
 /** Expects "\n" line endings. Blank lines are skipped, as most CSV readers do. */
 export function parseCsv(text: string): Table {
-  const delimiter = findDelimiter(text);
+  const directive = /^sep=([,\t;|])(?:\n|$)/.exec(text);
+  const delimiter = directive ? directive[1] as Delimiter : findDelimiter(text);
+  // Many files have a space between the delimiter and the opening quote.
+  const spacedQuote = new RegExp(`[ ]+(?="(?:[^"]|"")*"[ ]*(?:${delimiter === '|' ? '\\|' : delimiter}|\\n|$))`, 'y');
   const rows: Row[] = [];
-  let pos = 0;
-  let line = 1;
+  let pos = directive ? directive[0].length : 0;
+  let line = directive ? 2 : 1;
   while (pos < text.length) {
     if (text[pos] === '\n') { pos++; line++; continue; }
     const row: Row = { cells: [], line };
     for (;;) {
+      spacedQuote.lastIndex = pos;
+      if (text[pos] === ' ') pos += spacedQuote.exec(text)?.[0].length ?? 0;
       if (text[pos] === '"') {
         const start = pos;
         for (;;) {
@@ -44,6 +52,7 @@ export function parseCsv(text: string): Table {
           pos++;
         }
         const raw = text.slice(start + 1, pos++);
+        while (text[pos] === ' ') pos++;
         if (pos < text.length && text[pos] !== delimiter && text[pos] !== '\n') {
           const at = positionAt(text, pos);
           throw new InputError('Only a delimiter can follow a closing quote. Write a quote inside a value twice', at.line, at.column);
@@ -62,7 +71,7 @@ export function parseCsv(text: string): Table {
   }
   const header = rows.shift()?.cells ?? [];
   const uneven = rows.filter((row) => row.cells.length !== header.length).slice(0, MAX_FINDINGS).map((row) => row.line);
-  return { header, rows, delimiter, uneven };
+  return { header, rows, delimiter, uneven, directive: directive ? `sep=${delimiter}\n` : '' };
 }
 
 const quote = (value: string, delimiter: string) =>
@@ -71,10 +80,10 @@ const quote = (value: string, delimiter: string) =>
 const writeRow = (cells: string[], delimiter: string) => cells.map((value) => quote(value, delimiter)).join(delimiter) || '""';
 
 /** Keeps the quotes that say an empty value, a number or a boolean is text. */
-export function printCsv({ header, rows, delimiter }: Table): string {
+export function printCsv({ header, rows, delimiter, directive }: Table): string {
   const write = (cells: Cell[]) => cells.map(({ text, quoted }) =>
     (quoted && /^(?:[-+]?[\d.]+(?:e[-+]?\d+)?|true|false|)$/i.test(text) ? `"${text}"` : quote(text, delimiter))).join(delimiter) || '""';
-  return [header, ...rows.map((row) => row.cells)].map(write).join('\n');
+  return directive + [header, ...rows.map((row) => row.cells)].map(write).join('\n');
 }
 
 /** Cells without a column name, in the header or beyond it, are named after their position. */
@@ -166,5 +175,7 @@ export function looksLikeCsv(text: string): boolean {
   try { table = parseCsv(text); } catch { return false; }
   const { header, rows, delimiter, uneven } = table;
   return rows.length > 0 && uneven.length === 0 && header.length >= (delimiter === '\t' ? 2 : 3)
-    && header.every(({ text: name }) => name.length > 0 && name.length <= 60 && name === name.trim());
+    // Lines of code can have commas too.
+    && header.every(({ text: name }) => name.length > 0 && name.length <= 60 && name === name.trim()
+      && !/[{}<>=]/.test(name) && name.split('(').length === name.split(')').length);
 }

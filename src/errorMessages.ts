@@ -19,6 +19,7 @@ const rules: [RegExp, (...groups: string[]) => string][] = [
   [/^Map keys must be unique/, () => '같은 키가 두 번 이상 있습니다'],
   [/^Only simple keys can be converted to JSON$/, () => '단순한 키만 JSON으로 변환할 수 있습니다'],
   [/^This document is too large or refers to itself$/, () => '문서가 너무 크거나 자기 자신을 참조합니다'],
+  [/^The alias (\S+) has no anchor/, (alias) => `별칭 ${alias} 앞에 해당하는 앵커(&)가 없습니다`],
   [/^A merge key must refer to a mapping$/, () => '병합 키(<<)는 매핑을 가리켜야 합니다'],
   [/^JSON cannot represent infinity or NaN$/, () => 'JSON은 무한대나 NaN을 표현할 수 없습니다'],
   [/^This YAML type cannot be converted to JSON$/, () => 'JSON으로 변환할 수 없는 YAML 형식입니다'],

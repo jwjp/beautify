@@ -106,6 +106,7 @@ export function yamlToJson(source: string): { root: JsonNode; droppedTags: Findi
   const convert = (targets: Map<Alias, Node>, input: unknown, depth: number): JsonNode => {
     if (--budget < 0 || depth > MAX_YAML_DEPTH) fail('This document is too large or refers to itself', input);
     const node = isAlias(input) ? targets.get(input) : input;
+    if (isAlias(input) && !node) fail(`The alias *${input.source} has no anchor before it`, input);
     if (node) noteTag(node);
     if (isMap(node)) {
       const entries = new Map<string, JsonNode>();
