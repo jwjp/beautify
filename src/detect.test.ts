@@ -37,7 +37,7 @@ describe('format detection', () => {
     expect(detectFormat(text)).toEqual({ format, variant });
   });
 
-  it.each(['', 'hello world', 'Dear team,\nplease select a date from the list.', '12345', 'Note: call me', '{ not json }', 'a,b,c', 'a,b,c\n1,2', 'Hello, Kim, Lee\nthanks, bye, me', 'type Foo struct {\n  A Bar\n}', 'https://example.com/a?b=c',
+  it.each(['', 'hello world', 'Dear team,\nplease select a date from the list.', '12345', 'Note: call me', '{ not json }', 'a,b,c', 'foo(a,b,c)\nbar(d,e,f)', 'a,b,c\n1,2', 'Hello, Kim, Lee\nthanks, bye, me', 'type Foo struct {\n  A Bar\n}', 'https://example.com/a?b=c',
     'class A {\n  int x;\n}', 'func main() {\n  x := 1\n}', 'package main\n\nfunc main() {}', '#include <a.h>\nint main() { return 0; }', 'def f():\n  pass', '- one\n- two: x'])('stays silent for %j', (text) => {
     expect(detectFormat(text)).toBeNull();
   });

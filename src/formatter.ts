@@ -53,6 +53,14 @@ async function prettify(source: string, parser: string, names: PluginName[], { i
 }
 
 async function formatXml(source: string, indent: IndentSize | 0): Promise<string> {
+  // Blank lines before the declaration are not allowed, but easily copied along.
+  const blank = /^\s+(?=<\?xml\s)/.exec(source)?.[0];
+  if (blank) {
+    try { return await formatXml(source.slice(blank.length), indent); } catch (error) {
+      const { message, line, column } = toInputError(error);
+      throw new InputError(message, line && line + blank.split('\n').length - 1, column);
+    }
+  }
   const { XMLValidator } = await import('fast-xml-parser');
   const validation = XMLValidator.validate(source);
   if (validation !== true) throw new InputError(validation.err.msg, validation.err.line, validation.err.col);
@@ -73,15 +81,22 @@ const sqlPlaceholders = [
   { regex: String.raw`\{%[\s\S]*?%\}` },
 ];
 
+/** Offset of the first {{ outside quotes and comments. */
+function findTemplate(source: string): number | null {
+  const match = /^[^#'"\n]*?(?=\{\{)/m.exec(source);
+  return match && match.index + match[0].length;
+}
+
+function templateError(source: string, offset: number): InputError {
+  const { line, column } = positionAt(source, offset);
+  return new InputError('Template code in {{ }} is not YAML and would be broken. Put it in quotes or format the rendered file', line, column);
+}
+
 /** Unquoted {{ x }} is a nested mapping in YAML, and printing it as "{ { x } }" would break Helm and Ansible templates. */
 async function formatYaml(request: FormatRequest): Promise<string> {
   const output = await prettify(request.source, 'yaml', ['yaml'], request);
   const count = (text: string) => text.split('{{').length;
-  if (count(output) < count(request.source)) {
-    const unquoted = /^[^#'"\n]*?(?=\{\{)/m.exec(request.source);
-    const { line, column } = positionAt(request.source, unquoted ? unquoted.index + unquoted[0].length : request.source.indexOf('{{'));
-    throw new InputError('Template code in {{ }} is not YAML and would be broken. Put it in quotes or format the rendered file', line, column);
-  }
+  if (count(output) < count(request.source)) throw templateError(request.source, findTemplate(request.source) ?? request.source.indexOf('{{'));
   return output;
 }
 
@@ -145,8 +160,13 @@ async function run(request: FormatRequest): Promise<FormatResult> {
   if (format === 'csv') return runCsv(request);
   if (format === 'yaml' && action === 'to-json') {
     const { yamlToJson } = await import('./convert');
-    const { root, droppedTags } = yamlToJson(source);
-    return { output: printJson(root, { indent }), format: 'json', duplicates: [], droppedTags };
+    try {
+      const { root, droppedTags } = yamlToJson(source);
+      return { output: printJson(root, { indent }), format: 'json', duplicates: [], droppedTags };
+    } catch (error) {
+      const template = findTemplate(source);
+      throw template !== null && toInputError(error).message.startsWith('Only simple keys') ? templateError(source, template) : error;
+    }
   }
   const done = (output: string, extension?: string): FormatResult => ({ output, format, extension, duplicates: [] });
   switch (format) {
